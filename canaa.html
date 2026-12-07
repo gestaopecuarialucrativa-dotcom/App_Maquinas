@@ -125,6 +125,12 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(function(){t.style.display='none';},2600);}
 
 function api(acao,data,cb){
+  // v1.3: pede sem cookies (evita erro quando o Chrome tem mais de uma conta Google); se falhar, tenta o jeito antigo
+  var url=API+'?acao='+acao+'&data='+encodeURIComponent(JSON.stringify(data||{}))+'&t='+Date.now();
+  if(window.fetch){ fetch(url,{credentials:'omit'}).then(function(r){return r.json();}).then(function(r){cb(r||{ok:false,erro:'sem resposta'});}).catch(function(){ apiJsonp(acao,data,cb); }); }
+  else apiJsonp(acao,data,cb);
+}
+function apiJsonp(acao,data,cb){
   var nm='_cb'+Date.now()+Math.floor(Math.random()*999), s=document.createElement('script'), feito=false;
   window[nm]=function(r){feito=true;delete window[nm];s.remove();cb(r||{ok:false,erro:'sem resposta'});};
   s.onerror=function(){if(feito)return;delete window[nm];s.remove();cb({ok:false,erro:'sem conexão com a planilha'});};
@@ -135,7 +141,7 @@ function carregar(){
   api('carregar',{},function(r){
     if(!r.ok){ $('off').style.display='block'; $('off').textContent='Sem conexão com a planilha: '+(r.erro||'')+'. Nenhum dado de exemplo é mostrado.'; return; }
     $('off').style.display='none';
-    D.operadores=r.operadores||[]; D.tratores=r.tratores||[]; D.servicos=r.servicos||[]; D.despesas=r.despesas||[];
+    D.operadores=r.operadores||[]; D.rotas=r.rotas||[]; D.tratores=r.tratores||[]; D.servicos=r.servicos||[]; D.despesas=r.despesas||[];
     var cfg=r.config||{}; FAZ=cfg.Fazenda||'Fazenda'; MAPA_IMG=cfg.Mapa_URL||'';
     AREAS=(r.piquetes||[]).filter(function(q){return q.ID;}).map(function(q){ return {id:String(q.ID),l:String(q.Nome||q.ID),ha:n(q.Area_ha),x:(q.X===''?null:n(q.X)),y:(q.Y===''?null:n(q.Y))}; });
     document.title='GPL · Máquinas · '+FAZ;
@@ -215,7 +221,7 @@ function linhaServ(s){
   return '<div class="row"><div style="min-width:0"><b>'+esc(s.Area)+'</b> · '+esc(s.Servico)+'<div class="sub">'+dBR(s.Data)+' · '+esc(s.Trator)
    +(s.Operador?' · '+esc(s.Operador):'')+(ab?' · início '+f1(s.Horimetro_Inicial):' · '+f1(s.Horas)+' h · '+rs0(s.Custo))+'</div></div>'
    +'<div style="display:flex;gap:5px;flex-shrink:0">'+(ab?'<button class="pill wa" onclick="enviarLink(\''+s.ID+'\')">enviar link</button>':(s.Origem==='historico'?'<span class="pill ne">relatório</span>':'<span class="pill ok">fechado</span>'))
-   +'<button class="pill ne" onclick="editarServ(\''+s.ID+'\')">editar</button></div></div>';
+   +(rotaDe(s.ID)?'<button class="pill ok" onclick="verCaminho(\''+s.ID+'\')">caminho '+f1(rotaDe(s.ID).Km)+' km</button>':'')+'<button class="pill ne" onclick="editarServ(\''+s.ID+'\')">editar</button></div></div>';
 }
 function rServ(){
   var ab=D.servicos.filter(function(s){return s.Status==='aberto';}), fe=D.servicos.filter(function(s){return s.Status==='fechado';}).sort(function(a,b){return String(b.Data).localeCompare(String(a.Data));});
@@ -304,10 +310,22 @@ function excluirDesp(id){ if(!confirm('Excluir esta despesa?')) return; api('exc
 function rAj(){ $('pq-n').textContent=AREAS.length+' cadastrados'; $('cf-faz').value=FAZ; $('cf-map').value=MAPA_IMG;
   $('l-pq').innerHTML=AREAS.map(function(a){ return '<div class="row"><div><b>'+esc(a.l)+'</b> <span class="sub">'+esc(a.id)+' · '+f2(a.ha)+' ha'+(a.x==null?' · <b style="color:#E65100">sem posição</b>':'')+'</span></div><button class="pill ne" onclick="piqueteForm(\''+esc(a.id)+'\')">editar</button></div>'; }).join('')||'<div class="empty">Nenhum piquete.</div>';
 $('l-tr').innerHTML=D.tratores.length?D.tratores.map(function(t){return '<div class="row"><b>'+esc(t.Trator)+'</b><span>'+rs(t.Valor_Hora)+'/h</span></div>';}).join(''):'<div class="empty">Nenhum trator.</div>'; $('aj-url').textContent=API; rOp(); }
+function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
+function verCaminho(id){
+  abrirMdl('<h3>Caminho do trator</h3><div id="cm-box" class="sub">Carregando…</div>');
+  api('ver_rota',{id:id},function(r){ var b=$('cm-box'); if(!b) return; if(!r.ok){ b.textContent=r.erro||'Sem caminho.'; return; }
+    var P=String(r.coords||'').split(';').filter(Boolean).map(function(x){ var q=x.split(','); return [parseFloat(q[0]),parseFloat(q[1])]; }).filter(function(q){ return !isNaN(q[0])&&!isNaN(q[1]); });
+    if(P.length<2){ b.textContent='Caminho muito curto.'; return; }
+    var x0=Math.min.apply(null,P.map(function(q){return q[0];})), x1=Math.max.apply(null,P.map(function(q){return q[0];})), y0=Math.min.apply(null,P.map(function(q){return q[1];})), y1=Math.max.apply(null,P.map(function(q){return q[1];}));
+    var k=Math.cos((y0+y1)/2*Math.PI/180), W=320, w=(x1-x0)*k||1e-6, h=(y1-y0)||1e-6, sc=Math.min((W-20)/w,(W-20)/h), pts=P.map(function(q){ return (10+(q[0]-x0)*k*sc).toFixed(1)+','+(W-10-(q[1]-y0)*sc).toFixed(1); });
+    b.innerHTML='<svg viewBox="0 0 '+W+' '+W+'" style="width:100%;background:#eef3ec;border-radius:12px"><polyline points="'+pts.join(' ')+'" fill="none" stroke="#1f6b33" stroke-width="2.5" stroke-linejoin="round"/><circle cx="'+pts[0].split(',')[0]+'" cy="'+pts[0].split(',')[1]+'" r="5" fill="#1d4f91"/><circle cx="'+pts[pts.length-1].split(',')[0]+'" cy="'+pts[pts.length-1].split(',')[1]+'" r="5" fill="#E65100"/></svg><div class="sub" style="margin-top:8px">'+f1(r.km)+' km · '+r.min+' min · azul = saída, laranja = chegada</div>'; });
+}
+function linkApp(tk){ var id=(API.match(/\/s\/([^\/]+)\//)||[])[1]||''; return 'https://gestaopecuarialucrativa.com.br/vaqueiro.html?o='+tk+'&a='+id; }
+function copiarApp(tk){ var l=linkApp(tk); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(l).then(function(){toast('Link do aplicativo copiado.');},function(){prompt('Copie o link:',l);}); } else prompt('Copie o link:',l); }
 function linkOp(tk){ return TRAT_URL+'?o='+tk; }
-function rOp(){ var el=$('l-op'); if(!el) return; el.innerHTML=(D.operadores||[]).length?D.operadores.map(function(o){return '<div class="row"><b>'+esc(o.Nome)+'</b><button class="pill wa" onclick="copiarOp(\''+esc(o.Token)+'\')">link do app</button></div>';}).join(''):'<div class="empty">Nenhum operador.</div>'; }
+function rOp(){ var el=$('l-op'); if(!el) return; el.innerHTML=(D.operadores||[]).length?D.operadores.map(function(o){return '<div class="row"><b>'+esc(o.Nome)+'</b><button class="pill wa" onclick="copiarApp(\''+esc(o.Token)+'\')">link do app com caminho</button></div>';}).join(''):'<div class="empty">Nenhum operador.</div>'; }
 function salvarOp(){ var nm=$('op-n').value.trim(); if(!nm){alert('Digite o nome do operador.');return;}
-  api('salvar_operador',{nome:nm},function(r){ if(!r.ok){alert('Não salvou: '+(r.erro||''));return;} $('op-n').value=''; toast('Operador salvo.'); carregar(); setTimeout(function(){ copiarOp(r.token); },400); }); }
+  api('salvar_operador',{nome:nm},function(r){ if(!r.ok){alert('Não salvou: '+(r.erro||''));return;} $('op-n').value=''; toast('Operador salvo.'); carregar(); setTimeout(function(){ copiarApp(r.token); },400); }); }
 function copiarOp(tk){ var l=linkOp(tk); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(l).then(function(){toast('Link copiado. Mande uma vez para o operador abrir e instalar.');},function(){prompt('Copie o link:',l);}); } else prompt('Copie o link:',l); }
 function salvarTrator(){ var t=$('tr-n').value.trim(), v=n($('tr-v').value); if(!t||!v){alert('Preencha trator e valor.');return;}
   api('salvar_trator',{trator:t,valor_hora:v},function(r){ if(!r.ok){alert('Não salvou.');return;} $('tr-n').value='';$('tr-v').value=''; toast('Trator salvo.'); carregar(); }); }
