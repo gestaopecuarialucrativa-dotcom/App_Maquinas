@@ -18,7 +18,7 @@ input{width:100%;padding:14px;border:2px solid #1f6b33;border-radius:14px;font:7
 <div id="acao"></div>
 <script>
 var API='https://script.google.com/macros/s/AKfycbyp-gXRxkQuP4atEVBlz4SsLbmrrLcB2gfzBUHxnBG9YozQavqs4Jqg7ehAtB0OivXPzQ/exec';
-var TK=new URLSearchParams(location.search).get('t')||'', S=null;
+var QS=new URLSearchParams(location.search), TK=QS.get('t')||'', OP=QS.get('o')||'', S=null;
 function $(i){return document.getElementById(i);}
 function n(v){var x=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(x)?0:x;}
 function f1(v){return n(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});}
@@ -34,7 +34,8 @@ function lsS(k,v){ try{ if(v===null) localStorage.removeItem(k); else localStora
 var K_SV='gplsv_'+TK, K_PD='gplpend_'+TK;
 if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw.js').catch(function(){}); }catch(e){} }
 function msg(t){ $('box').innerHTML='<div class="msg">'+t+'</div>'; $('acao').innerHTML=''; }
-if(!TK) msg('Link incompleto. Peça o link de novo ao consultor.');
+if(!TK&&OP) lista();
+else if(!TK) msg('Link incompleto. Peça o link de novo ao consultor.');
 else if(lsG(K_PD)) enviarPendente(true);
 else abrir();
 function abrir(){ api('ver_servico','&token='+encodeURIComponent(TK),{},function(r){
@@ -77,7 +78,15 @@ function enviarPendente(inicio){ var pd=lsG(K_PD); if(!pd){ abrir(); return; }
 }
 window.addEventListener('online',function(){ if(lsG(K_PD)) enviarPendente(false); });
 // v1.1: o navegador só deixa fechar sozinho a aba que ele mesmo abriu; se não fechar, volta pro WhatsApp ou avisa
+function lista(){ api('ver_operador','&token='+encodeURIComponent(OP),{},function(r){
+  var semNet=!r.ok&&/internet|conex/i.test(r.erro||''), L;
+  if(r.ok){ lsS('gplop_'+OP,r); L=r; } else if(semNet&&lsG('gplop_'+OP)){ L=lsG('gplop_'+OP); } else { msg(semNet?'Sem internet agora. Abra este link uma vez com sinal.':esc(r.erro||'Link não encontrado.')); return; }
+  document.querySelector('.top h1').textContent='Olá, '+L.nome;
+  var h=L.servicos.length?L.servicos.map(function(s){ return '<a href="?t='+encodeURIComponent(s.Token)+'&o='+encodeURIComponent(OP)+'" style="display:block;text-decoration:none;color:inherit;padding:12px 0;border-top:1px solid #e6ebe5"><b style="font-size:16px">'+esc(s.Area)+'</b> · '+esc(s.Servico)+'<div style="color:#7a8a7e;font-size:13px;margin-top:3px">'+esc(s.Trator)+' · início '+f1(s.Horimetro_Inicial)+' · toque para fechar</div></a>'; }).join(''):'<div class="msg">Nenhum serviço para você agora.</div>';
+  $('box').innerHTML='<div style="font-weight:800;color:#1f6b33;margin-bottom:4px">Seus serviços abertos</div>'+h+(semNet?'<div style="margin-top:10px;background:#FFF3E0;color:#E65100;border-radius:12px;padding:10px;font-size:13px;font-weight:600">Sem internet: mostrando a última lista guardada.</div>':'');
+  $('acao').innerHTML='<button class="btn" onclick="lista()">Atualizar</button>'; }); }
 function sair(){
+  if(OP){ location.href='?o='+encodeURIComponent(OP); return; }
   try{ window.close(); }catch(e){}
   setTimeout(function(){ if(!window.closed){ if(history.length>1){ history.back(); } else { $('dica').textContent='Pode fechar esta aba no navegador (no X ou deslizando).'; } } },300);
 }
