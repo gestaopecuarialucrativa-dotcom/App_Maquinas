@@ -191,6 +191,10 @@ function mapaHTML(P,peq){
     pins+='<div class="pin" style="left:'+px+'%;top:'+py+'%" onclick="verPasto('+i+')"><div class="ic">'+TR_IC+'</div><div class="lb">'+esc(x.pasto)
       +'<span class="x"><br>'+f2(x.hha)+' h/ha · '+rs0(x.rha)+'/ha</span></div></div>';
   });
+  // v1.5: todo pasto aparece com nome e tamanho, mesmo sem serviço
+  var com={}; P.forEach(function(x){ x.areas.forEach(function(id){ com[id]=1; }); });
+  AREAS.forEach(function(a){ if(com[a.id]||a.x==null||a.y==null) return;
+    pins+='<div style="position:absolute;left:'+a.x+'%;top:'+a.y+'%;transform:translate(-50%,-50%);background:rgba(255,255,255,.92);border-radius:10px;padding:'+(peq?'3px 7px':'5px 10px')+';text-align:center;font-weight:800;color:#1f4d2a;font-size:'+(peq?'11px':'14px')+';line-height:1.2;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;pointer-events:none">'+esc(a.l)+'<div style="font-weight:600;color:#557a5c;font-size:'+(peq?'10px':'12px')+'">'+f1(a.ha)+' ha</div></div>'; });
   window._P=P;
   if(!MAPA_IMG) return '<div class="empty">Sem imagem do mapa. Coloque o link em Ajustes → Mapa.</div>';
   return '<div class="map'+(peq?' small':'')+'" '+(peq?'onclick="if(event.target.closest(\'.pin\'))return;mapaGrande()"':'')+'><img src="'+MAPA_IMG+'" alt="">'+pins+'</div>'
