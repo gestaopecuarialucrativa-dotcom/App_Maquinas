@@ -268,7 +268,8 @@ function enviarLink(id){ var s=D.servicos.find(function(x){return x.ID===id;}); 
 function editarServ(id){
   var s=D.servicos.find(function(x){return x.ID===id;}); if(!s) return;
   abrirMdl('<h3>Editar serviço</h3><div class="sub">'+esc(s.Area)+' · '+dBR(s.Data)+'</div>'
-   +'<label>Serviço</label><input id="e-serv" value="'+esc(s.Servico)+'">'
+   +'<label>Pasto</label><select id="e-area">'+opcAreas(String(s.Area_ID||'').split(',')[0])+'</select>'
+   +'<label>Serviço</label><select id="e-serv">'+SERVICOS_PADRAO.concat(SERVICOS_PADRAO.indexOf(s.Servico)<0&&s.Servico?[s.Servico]:[]).map(function(x){return '<option'+(x===s.Servico?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>'
    +'<div class="two"><div><label>Data</label><input id="e-dt" type="date" value="'+esc(s.Data)+'"></div><div><label>R$ por hora</label><input id="e-vh" type="number" step="0.01" value="'+n(s.Valor_Hora)+'"></div></div>'
    +(s.Origem==='historico'?'':'<div class="two"><div><label>Horímetro inicial</label><input id="e-hi" type="number" step="0.1" value="'+(s.Horimetro_Inicial===''?'':n(s.Horimetro_Inicial))+'"></div><div><label>Horímetro final</label><input id="e-hf" type="number" step="0.1" value="'+(s.Horimetro_Final===''?'':n(s.Horimetro_Final))+'"></div></div>')
    +'<button class="btn" style="width:100%;margin:16px 0 0" onclick="salvarEdicao(\''+id+'\',this)">Salvar</button>'
@@ -276,6 +277,7 @@ function editarServ(id){
 }
 function salvarEdicao(id,bt){
   var d={id:id,Servico:$('e-serv').value,Data:$('e-dt').value,Valor_Hora:n($('e-vh').value)};
+  var ea=$('e-area')&&$('e-area').value, aa=AREAS.find(function(x){return x.id===ea;}); if(aa){ d.Area_ID=aa.id; d.Area=aa.l; d.Area_ha=aa.ha; }
   if($('e-hi')){ if($('e-hi').value!=='') d.Horimetro_Inicial=n($('e-hi').value); if($('e-hf').value!=='') d.Horimetro_Final=n($('e-hf').value); }
   bt.disabled=true; api('editar_servico',d,function(r){ if(!r.ok){bt.disabled=false;alert('Não salvou: '+(r.erro||''));return;} fecharMdl(); toast('Serviço atualizado.'); carregar(); });
 }
