@@ -32,6 +32,7 @@ body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var
 .pin .ic{width:26px;height:26px;border-radius:50%;background:var(--vm);border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .pin .lb{background:rgba(0,0,0,.72);color:#fff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:6px;margin-top:2px;white-space:nowrap;text-align:center;line-height:1.25}
 .map.small .lb .x{display:none}
+.pdfov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:90;flex-direction:column}.pdfbar{background:var(--vd);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 13px Inter,Arial}.pdfbar button{background:#fff;color:var(--vm);border:none;border-radius:8px;padding:8px 14px;font:800 12px Inter,Arial;cursor:pointer;margin-left:6px}.pdfbar button.x{background:#FFF3CD;color:#7a5a00}.pdfov iframe{flex:1;width:100%;border:none;background:#7d857e}
 .mdl{position:fixed;inset:0;background:rgba(10,20,12,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}.mdl.on{display:flex}
 .sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px;max-height:92vh;overflow:auto}
 .sheet h3{font-size:17px;margin-bottom:10px}
@@ -101,6 +102,7 @@ input:focus,select:focus{outline:none;border-color:var(--vm)}
  <button data-p="aj" onclick="ir('aj')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
 </div>
 
+<div id="pdf-ov" class="pdfov"><div class="pdfbar"><span id="pdf-tit">Relatório</span><div><button onclick="pdfSalvar()">Salvar PDF</button><button class="x" onclick="pdfFechar()">Fechar</button></div></div><iframe id="pdf-fr"></iframe></div>
 <div class="mdl" id="mdl" onclick="if(event.target===this)fecharMdl()"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -429,30 +431,49 @@ function ir(p){ document.querySelectorAll('.pg').forEach(function(x){x.classList
 function abrirMdl(h){ $('sheet').innerHTML=h; $('mdl').classList.add('on'); }
 function fecharMdl(){ $('mdl').classList.remove('on'); }
 
-// ── relatório do dono (abre pronto para salvar em PDF) ──
+// ── relatório do dono — v1.6: padrão Raio-X (prévia na tela com Salvar PDF e Fechar, folha A4) ──
+function pdfAbrir(tit,html){ $('pdf-tit').textContent=tit; $('pdf-ov').style.display='flex'; var f=$('pdf-fr'), d=f.contentDocument||f.contentWindow.document; d.open(); d.write(html); d.close(); document.body.style.overflow='hidden';
+  setTimeout(function(){ try{
+    d.querySelectorAll('.pg').forEach(function(p){ var cx=p.querySelector('.cx'), rod=p.querySelector('.rod'); if(!cx||!rod) return;
+      var disp=rod.offsetTop-cx.offsetTop-14, alt=cx.scrollHeight;
+      if(disp>50 && alt>disp){ var k=disp/alt; cx.style.transformOrigin='top left'; cx.style.transform='scale('+k.toFixed(3)+')'; cx.style.width=(100/k).toFixed(2)+'%'; } });
+  }catch(e){} },400);
+  setTimeout(function(){ try{ var pg=d.querySelector('.pg'); if(!pg) return; var wpg=pg.offsetWidth, hpg=pg.offsetHeight, wfr=f.clientWidth-16;
+    if(wpg>wfr&&wfr>0){ var k=wfr/wpg, st=d.createElement('style');
+      st.textContent='@media screen{html,body{overflow-x:hidden}.pg{transform:scale('+k.toFixed(4)+');transform-origin:top left;margin:8px 0 '+(8-hpg*(1-k)).toFixed(1)+'px 8px}}';
+      d.head.appendChild(st); } }catch(e){} },30); }
+function pdfFechar(){ $('pdf-ov').style.display='none'; document.body.style.overflow=''; }
+function pdfSalvar(){ var f=$('pdf-fr'); if(f&&f.contentWindow){ f.contentWindow.focus(); f.contentWindow.print(); } }
+function pdfCss(){
+  return '@page{size:A4 portrait;margin:0}*{box-sizing:border-box;margin:0;padding:0}html,body{background:#7d857e}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font-family:Arial,Helvetica,sans-serif;color:#16261a;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  +'.pg{width:210mm;height:297mm;background:#fff;margin:12px auto;position:relative;overflow:hidden}@media print{html,body{background:#fff}.pg{margin:0}}'
+  +'.hd{display:flex;justify-content:space-between;align-items:center;padding:9mm 13mm 3.5mm;border-bottom:2px solid #1f6b33}.hd img{height:8mm}.hd span{font-size:8.5pt;color:#6b7b6f;letter-spacing:1px;text-transform:uppercase}'
+  +'.ey{font-size:8.5pt;font-weight:800;color:#1f6b33;letter-spacing:2px;margin:6mm 13mm 1mm;text-transform:uppercase}.tt{font-size:18pt;font-weight:800;margin:0 13mm 5mm}'
+  +'.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;padding:0 13mm}.kp div{background:#f3f6f2;border-radius:3mm;padding:4mm}.kp b{display:block;font-size:17pt;color:#123d1d}.kp span{font-size:8.5pt;color:#6b7b6f}'
+  +'.nt{padding:2.5mm 13mm 0;font-size:9pt;color:#4d5d51}.g{font-size:8.5pt;font-weight:800;color:#1f6b33;letter-spacing:1.5px;margin:6mm 13mm 2mm;text-transform:uppercase}'
+  +'.tbw{padding:0 13mm}.tb{width:100%;border-collapse:collapse;font-size:9pt}.tb th{font-size:8pt;color:#6b7b6f;font-weight:700;text-align:right;padding:1.6mm 1mm;border-bottom:1.5px solid #1f6b33}.tb td{padding:1.8mm 1mm;border-bottom:1px solid #eef1ed;text-align:right}.tb th:first-child,.tb td:first-child{text-align:left}.tb tr.tot td{font-weight:800;border-top:1.5px solid #1f6b33}'
+  +'.r{display:grid;grid-template-columns:45mm 1fr 25mm;gap:2mm;align-items:center;font-size:9pt;color:#4d5d51;margin:1.2mm 13mm}.r b{text-align:right;color:#16261a}.bar{height:2.6mm;background:#eef1ed;border-radius:2mm}.bar i{display:block;height:100%;border-radius:2mm;background:#1f6b33}'
+  +'.mapw{padding:0 13mm}.map{position:relative;border-radius:3mm;overflow:hidden;width:150mm;margin:0 auto}.map img{width:100%;display:block}.pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center}.ic{width:24px;height:24px;border-radius:50%;background:#1f6b33;border:2px solid #fff;display:flex;align-items:center;justify-content:center}.ic svg{width:14px;height:14px}.lb{background:rgba(0,0,0,.75);color:#fff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:5px;margin-top:2px;text-align:center;white-space:nowrap}'
+  +'.rod{position:absolute;bottom:6mm;left:13mm;right:13mm;display:flex;justify-content:space-between;gap:4mm;font-size:7.5pt;color:#8a978d}';
+}
 function relatorio(){
   var L=fechados(), P=porPasto(L).filter(function(x){return x.ha>0;}), H=0,C=0,HA=0; L.forEach(function(s){H+=n(s.Horas);C+=n(s.Custo);}); P.forEach(function(x){HA+=x.ha;});
   if(!L.length){alert('Não há serviços fechados no período.');return;}
-  var rk=P.slice().sort(function(a,b){return a.hha-b.hha;}), mx=Math.max.apply(null,rk.map(function(x){return x.hha;})), mn=Math.min.apply(null,rk.map(function(x){return x.hha;}));
-  var w=window.open('','_blank'); if(!w){alert('Libere as janelas (pop-up) para gerar o relatório.');return;}
-  var css='body{font-family:Inter,Arial,sans-serif;color:#16261a;margin:0;padding:28px;max-width:820px}h1{font-size:22px;margin:0;color:#123d1d}.s{color:#7a8a7e;font-size:12px;margin:4px 0 16px}'
-   +'.k{display:flex;gap:10px;margin-bottom:18px}.k div{flex:1;background:linear-gradient(140deg,#123d1d,#1f6b33);color:#fff;border-radius:14px;padding:12px}.k b{display:block;font-size:20px}.k span{font-size:10px;opacity:.8;letter-spacing:.5px}'
-   +'h2{font-size:14px;margin:20px 0 8px;color:#1f6b33}table{width:100%;border-collapse:collapse;font-size:12px}th{background:#123d1d;color:#fff;text-align:right;padding:7px}th:first-child,td:first-child{text-align:left}td{padding:7px;border-bottom:1px solid #e6ebe5;text-align:right}'
-   +'.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:6px 0}.bar .n{width:200px}.bar .t{flex:1;background:#f0f3ef;border-radius:8px;height:10px}.bar i{display:block;height:10px;border-radius:8px}'
-   +'.map{position:relative;border-radius:12px;overflow:hidden}.map img{width:100%;display:block}.pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center}.ic{width:24px;height:24px;border-radius:50%;background:#1f6b33;border:2px solid #fff;display:flex;align-items:center;justify-content:center}.lb{background:rgba(0,0,0,.75);color:#fff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:5px;margin-top:2px;text-align:center;white-space:nowrap}'
-   +'.np{float:none!important;display:block;margin:0 0 10px auto}.f{margin-top:24px;border-top:2px solid #1f6b33;padding-top:10px;font-size:11px;color:#555;display:flex;justify-content:space-between}@media print{body{padding:10px}.np{display:none}}';
-  var tab=P.map(function(x){return '<tr><td>'+esc(x.pasto)+'</td><td>'+f2(x.ha)+' ha</td><td>'+f1(x.h)+' h</td><td>'+f2(x.hha)+' h/ha</td><td>'+rs(x.c)+'</td><td>'+rs(x.rha)+'</td></tr>';}).join('');
-  var bars=rk.map(function(x,i){var c=cor(x.hha,mn,mx);return '<div class="bar"><span class="n">'+(i+1)+'º '+esc(x.pasto)+'</span><span class="t"><i style="width:'+Math.max(8,x.hha/mx*100)+'%;background:linear-gradient(90deg,'+c[0]+','+c[1]+')"></i></span><b>'+f2(x.hha)+' h/ha</b></div>';}).join('');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relatório de Máquinas · '+esc(FAZ)+'</title><style>'+css+'</style></head><body>'
-   +'<button class="np" onclick="print()" style="float:right;background:#1f6b33;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer">Salvar em PDF</button>'
-   +'<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1f6b33;padding-bottom:12px;margin-bottom:16px"><div><h1>Relatório de Desempenho · Máquinas</h1><div class="s" style="margin-bottom:0">'+esc(FAZ)+' · emitido em '+dBR(hoje())+'</div></div><img src="'+LOGO_GPL+'" style="height:58px"></div>'
-   +'<div class="k"><div><span>ÁREA TRABALHADA</span><b>'+f2(HA)+' ha</b></div><div><span>TOTAL DE HORAS</span><b>'+f1(H)+' h</b></div><div><span>EFICIÊNCIA MÉDIA</span><b>'+(HA?f2(H/HA):'–')+' h/ha</b></div><div><span>CUSTO POR HECTARE</span><b>'+(HA?rs(C/HA):'–')+'</b></div></div>'
-   +'<h2>Mapa dos serviços</h2>'+mapaHTML(P,false).replace(/onclick="[^"]*"/g,'')
-   +'<h2>Desempenho por pasto</h2><table><tr><th>Pasto</th><th>Área</th><th>Horas</th><th>Eficiência</th><th>Custo</th><th>R$/ha</th></tr>'+tab+'<tr><td><b>Total</b></td><td><b>'+f2(HA)+' ha</b></td><td><b>'+f1(H)+' h</b></td><td><b>'+(HA?f2(H/HA):'–')+'</b></td><td><b>'+rs(C)+'</b></td><td><b>'+(HA?rs(C/HA):'–')+'</b></td></tr></table>'
-   +'<h2>Ranking de eficiência</h2>'+bars+'<div style="font-size:11px;color:#7a8a7e;margin-top:6px">Horas de trator por hectare. Barra menor = melhor aproveitamento do trator.</div>'
-   +'<div class="f"><div><img src="'+LOGO_GPL+'" style="height:30px;display:block;margin-bottom:4px"><b style="color:#123d1d">GPL — Gestão Pecuária Lucrativa</b><br>Rogério · Consultor GPL<br>WhatsApp (63) 99108-2453 · @gestaopecuarialucrativa</div><div style="text-align:right">Emitido em '+dBR(hoje())+'</div></div>'
-   +'</body></html>');
-  w.document.close();
+  var per={mes:'Este mês',ano:'Este ano',tudo:'Todo o período'}[PER]||'';
+  var tab=P.map(function(x){return '<tr><td>'+esc(x.pasto)+'</td><td>'+esc(Object.keys(x.serv).join(', '))+'</td><td>'+f2(x.ha)+' ha</td><td>'+f1(x.h)+' h</td><td>'+f2(x.hha)+'</td><td>'+rs(x.c)+'</td><td>'+rs(x.rha)+'</td></tr>';}).join('');
+  var rk='';
+  if(P.length>=2){ var o=P.slice().sort(function(a,b){return a.hha-b.hha;}), mx=Math.max.apply(null,o.map(function(x){return x.hha;}));
+    rk='<div class="g">Horas por hectare (menor = trator rendeu mais)</div>'+o.map(function(x){ return '<div class="r"><span>'+esc(x.pasto)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(x.hha/mx*100))+'%"></i></div><b>'+f2(x.hha)+' h/ha</b></div>'; }).join(''); }
+  var mapa=MAPA_IMG?'<div class="g">Pastos trabalhados</div><div class="mapw">'+mapaHTML(P,false).replace(/onclick="[^"]*"/g,'')+'</div>':'';
+  var corpo='<div class="kp"><div><b>'+f2(HA)+' ha</b><span>Área trabalhada</span></div><div><b>'+f1(H)+' h</b><span>Horas de trator</span></div><div><b>'+(HA?f2(H/HA):'–')+'</b><span>Horas por hectare</span></div><div><b>'+(HA?rs(C/HA):'–')+'</b><span>Custo por hectare</span></div></div>'
+    +'<div class="nt">Rendimento: <b>'+(H?f2(HA/H):'–')+' ha por hora</b> · Custo total: <b>'+rs(C)+'</b></div>'
+    +mapa
+    +'<div class="g">Serviços por pasto</div><div class="tbw"><table class="tb"><tr><th>Pasto(s)</th><th>Serviço</th><th>Área</th><th>Horas</th><th>h/ha</th><th>Custo</th><th>R$/ha</th></tr>'+tab
+    +'<tr class="tot"><td>Total</td><td></td><td>'+f2(HA)+' ha</td><td>'+f1(H)+' h</td><td>'+(HA?f2(H/HA):'–')+'</td><td>'+rs(C)+'</td><td>'+(HA?rs(C/HA):'–')+'</td></tr></table></div>'
+    +rk;
+  var pg='<div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>Máquinas · '+esc(FAZ)+'</span></div><div class="ey">Relatório de máquinas</div><div class="tt">'+esc(per)+' · serviços fechados</div><div class="cx">'+corpo+'</div>'
+    +'<div class="rod"><span>'+esc(FAZ)+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL · 1/1</span></div></div>';
+  pdfAbrir('Relatório de máquinas','<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório de Máquinas · '+esc(FAZ)+'</title><style>'+pdfCss()+'</style></head><body>'+pg+'</body></html>');
 }
 
 carregar();
