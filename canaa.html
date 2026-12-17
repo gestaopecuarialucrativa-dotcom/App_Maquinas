@@ -84,6 +84,8 @@ input:focus,select:focus{outline:none;border-color:var(--vm)}
   <button class="btn" style="width:100%;margin:10px 0 0" onclick="salvarOp()">Salvar operador</button></div>
  <div class="sec"><div class="h">Tratores e valor da hora</div><div id="l-tr"></div>
   <div class="two" style="margin-top:8px"><div><label>Trator</label><input id="tr-n" placeholder="Ex.: Trator Azul"></div><div><label>R$/hora</label><input id="tr-v" type="number" step="0.01"></div></div>
+  <label>Chave Pix (vai no PDF)</label><input id="tr-pix" placeholder="CPF, telefone ou e-mail">
+  <label>Favorecido</label><input id="tr-fav" placeholder="Nome de quem recebe">
   <button class="btn" style="width:100%;margin:10px 0 0" onclick="salvarTrator()">Salvar trator</button></div>
  <div class="sec"><div class="h">Piquetes <span id="pq-n"></span></div><div class="sub">Lista e posição no mapa ficam na aba Piquetes da planilha.</div>
   <div class="two" style="margin-top:10px"><div><button class="btn o" style="width:100%;margin:0" onclick="posicionar()">Posicionar no mapa</button></div><div><button class="btn o" style="width:100%;margin:0" onclick="piqueteForm()">+ Novo piquete</button></div></div>
@@ -190,7 +192,9 @@ function mapaHTML(P,peq){
   P.forEach(function(x,i){
     var pts=x.areas.map(function(id){return AREAS.find(function(a){return a.id===id;});}).filter(function(a){return a&&a.x!=null&&a.y!=null;});
     if(!pts.length) return;
-    var px=pts.reduce(function(a,b){return a+b.x;},0)/pts.length, py=pts.reduce(function(a,b){return a+b.y;},0)/pts.length;
+    if(pts.length>1){ pts.forEach(function(a){   /* v1.6: serviço em mais de um pasto = um pino em cada pasto (horas e custo ficam no total) */
+      pins+='<div class="pin" style="left:'+a.x+'%;top:'+a.y+'%" onclick="verPasto('+i+')"><div class="ic">'+TR_IC+'</div><div class="lb">'+esc(a.l)+'</div></div>'; }); return; }
+    var px=pts[0].x, py=pts[0].y;
     pins+='<div class="pin" style="left:'+px+'%;top:'+py+'%" onclick="verPasto('+i+')"><div class="ic">'+TR_IC+'</div><div class="lb">'+esc(x.pasto)
       +'<span class="x"><br>'+f2(x.hha)+' h/ha · '+rs0(x.rha)+'/ha</span></div></div>';
   });
@@ -334,7 +338,7 @@ function excluirDesp(id){ if(!confirm('Excluir esta despesa?')) return; api('exc
 // ── ajustes ──
 function rAj(){ $('pq-n').textContent=AREAS.length+' cadastrados'; $('cf-faz').value=FAZ; $('cf-map').value=MAPA_IMG;
   $('l-pq').innerHTML=AREAS.map(function(a){ return '<div class="row"><div><b>'+esc(a.l)+'</b> <span class="sub">'+esc(a.id)+' · '+f2(a.ha)+' ha'+(a.x==null?' · <b style="color:#E65100">sem posição</b>':'')+'</span></div><button class="pill ne" onclick="piqueteForm(\''+esc(a.id)+'\')">editar</button></div>'; }).join('')||'<div class="empty">Nenhum piquete.</div>';
-$('l-tr').innerHTML=D.tratores.length?D.tratores.map(function(t){return '<div class="row"><b>'+esc(t.Trator)+'</b><span>'+rs(t.Valor_Hora)+'/h</span></div>';}).join(''):'<div class="empty">Nenhum trator.</div>'; $('aj-url').textContent=API; rOp(); }
+$('l-tr').innerHTML=D.tratores.length?D.tratores.map(function(t,i){return '<div class="row"><div><b>'+esc(t.Trator)+'</b> · '+rs(t.Valor_Hora)+'/h<div class="sub">'+(t.PIX_Chave?'Pix: '+esc(t.PIX_Chave)+(t.Favorecido?' · '+esc(t.Favorecido):''):'Sem Pix cadastrado')+'</div></div><button class="pill ne" onclick="trEditar('+i+')">editar</button></div>';}).join(''):'<div class="empty">Nenhum trator.</div>'; $('aj-url').textContent=API; rOp(); }
 function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
 function verCaminho(id){
   abrirMdl('<h3>Caminho do trator</h3><div id="cm-box" class="sub">Carregando…</div>');
@@ -374,8 +378,9 @@ function rOp(){ var el=$('l-op'); if(!el) return; el.innerHTML=(D.operadores||[]
 function salvarOp(){ var nm=$('op-n').value.trim(); if(!nm){alert('Digite o nome do operador.');return;}
   api('salvar_operador',{nome:nm},function(r){ if(!r.ok){alert('Não salvou: '+(r.erro||''));return;} $('op-n').value=''; toast('Operador salvo.'); carregar(); setTimeout(function(){ copiarApp(r.token); },400); }); }
 function copiarOp(tk){ var l=linkOp(tk); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(l).then(function(){toast('Link copiado. Mande uma vez para o operador abrir e instalar.');},function(){prompt('Copie o link:',l);}); } else prompt('Copie o link:',l); }
+function trEditar(i){ var t=D.tratores[i]; if(!t) return; $('tr-n').value=t.Trator; $('tr-v').value=n(t.Valor_Hora); $('tr-pix').value=t.PIX_Chave||''; $('tr-fav').value=t.Favorecido||''; $('tr-n').scrollIntoView({behavior:'smooth',block:'center'}); }
 function salvarTrator(){ var t=$('tr-n').value.trim(), v=n($('tr-v').value); if(!t||!v){alert('Preencha trator e valor.');return;}
-  api('salvar_trator',{trator:t,valor_hora:v},function(r){ if(!r.ok){alert('Não salvou.');return;} $('tr-n').value='';$('tr-v').value=''; toast('Trator salvo.'); carregar(); }); }
+  api('salvar_trator',{trator:t,valor_hora:v,pix:$('tr-pix').value.trim(),favorecido:$('tr-fav').value.trim()},function(r){ if(!r.ok){alert('Não salvou.');return;} $('tr-n').value='';$('tr-v').value='';$('tr-pix').value='';$('tr-fav').value=''; toast('Trator salvo.'); carregar(); }); }
 
 // ── piquetes / mapa (v1.1) ──
 function piqueteForm(id){
@@ -454,6 +459,8 @@ function pdfCss(){
   +'.tbw{padding:0 13mm}.tb{width:100%;border-collapse:collapse;font-size:9pt}.tb th{font-size:8pt;color:#6b7b6f;font-weight:700;text-align:right;padding:1.6mm 1mm;border-bottom:1.5px solid #1f6b33}.tb td{padding:1.8mm 1mm;border-bottom:1px solid #eef1ed;text-align:right}.tb th:first-child,.tb td:first-child{text-align:left}.tb tr.tot td{font-weight:800;border-top:1.5px solid #1f6b33}'
   +'.r{display:grid;grid-template-columns:45mm 1fr 25mm;gap:2mm;align-items:center;font-size:9pt;color:#4d5d51;margin:1.2mm 13mm}.r b{text-align:right;color:#16261a}.bar{height:2.6mm;background:#eef1ed;border-radius:2mm}.bar i{display:block;height:100%;border-radius:2mm;background:#1f6b33}'
   +'.mapw{padding:0 13mm}.map{position:relative;border-radius:3mm;overflow:hidden;width:150mm;margin:0 auto}.map img{width:100%;display:block}.pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center}.ic{width:24px;height:24px;border-radius:50%;background:#1f6b33;border:2px solid #fff;display:flex;align-items:center;justify-content:center}.ic svg{width:14px;height:14px}.lb{background:rgba(0,0,0,.75);color:#fff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:5px;margin-top:2px;text-align:center;white-space:nowrap}'
+  +'.tb .ok{color:#2E7D32;font-weight:700}.tb .ap{background:#FFF3CD;color:#7a5a00;font-weight:700;padding:.5mm 2mm;border-radius:2mm}'
+  +'.pxw{display:flex;gap:4mm;padding:3mm 13mm 0;flex-wrap:wrap}.px{flex:1;min-width:60mm;background:#f3f6f2;border-radius:3mm;padding:3.5mm 4mm;font-size:9pt}.px span{display:block;font-size:8pt;color:#6b7b6f}.px b{display:block;font-size:11pt;color:#123d1d;margin-top:.8mm}.px i{display:block;font-style:normal;color:#4d5d51;margin-top:.5mm}.px.tot{flex:0 0 45mm;min-width:0}'
   +'.rod{position:absolute;bottom:6mm;left:13mm;right:13mm;display:flex;justify-content:space-between;gap:4mm;font-size:7.5pt;color:#8a978d}';
 }
 function relatorio(){
@@ -461,6 +468,14 @@ function relatorio(){
   if(!L.length){alert('Não há serviços fechados no período.');return;}
   var per={mes:'Este mês',ano:'Este ano',tudo:'Todo o período'}[PER]||'';
   var tab=P.map(function(x){return '<tr><td>'+esc(x.pasto)+'</td><td>'+esc(Object.keys(x.serv).join(', '))+'</td><td>'+f2(x.ha)+' ha</td><td>'+f1(x.h)+' h</td><td>'+f2(x.hha)+'</td><td>'+rs(x.c)+'</td><td>'+rs(x.rha)+'</td></tr>';}).join('');
+  /* v1.6: pagamento — cada serviço com período, valor e situação; Pix do trator para o dono pagar */
+  var aPagar=0, pgL=L.slice().sort(function(a,b){return String(a.Data).localeCompare(String(b.Data));}).map(function(s){ var pg=s.Pago==='sim'; if(!pg) aPagar+=n(s.Custo);
+    return '<tr><td>'+esc(s.Area)+'</td><td>'+dBR(s.Data)+(s.Fechado_Em?' a '+dBR(s.Fechado_Em):'')+'</td><td>'+f1(s.Horas)+' h</td><td>'+rs(s.Custo)+'</td><td>'+(pg?'<span class="ok">Pago'+(s.Pago_Em?' em '+dBR(s.Pago_Em):'')+'</span>':'<span class="ap">A pagar</span>')+'</td></tr>'; }).join('');
+  var trs={}; L.forEach(function(s){ trs[s.Trator||'']=1; });
+  var pix=Object.keys(trs).map(function(nm){ var t=(D.tratores||[]).find(function(x){return x.Trator===nm;})||{};
+    return '<div class="px"><span>'+esc(nm||'Trator')+'</span>'+(t.PIX_Chave?'<b>Pix: '+esc(t.PIX_Chave)+'</b>'+(t.Favorecido?'<i>Favorecido: '+esc(t.Favorecido)+'</i>':''):'<i>Pix não cadastrado (Ajustes → Tratores)</i>')+'</div>'; }).join('');
+  var pagto='<div class="g">Pagamento</div><div class="tbw"><table class="tb"><tr><th>Pasto(s)</th><th>Período</th><th>Horas</th><th>Valor</th><th>Situação</th></tr>'+pgL+'</table></div>'
+    +'<div class="pxw">'+pix+'<div class="px tot"><span>Total a pagar</span><b>'+rs(aPagar)+'</b></div></div>';
   var rk='';
   if(P.length>=2){ var o=P.slice().sort(function(a,b){return a.hha-b.hha;}), mx=Math.max.apply(null,o.map(function(x){return x.hha;}));
     rk='<div class="g">Horas por hectare (menor = trator rendeu mais)</div>'+o.map(function(x){ return '<div class="r"><span>'+esc(x.pasto)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(x.hha/mx*100))+'%"></i></div><b>'+f2(x.hha)+' h/ha</b></div>'; }).join(''); }
@@ -470,7 +485,7 @@ function relatorio(){
     +mapa
     +'<div class="g">Serviços por pasto</div><div class="tbw"><table class="tb"><tr><th>Pasto(s)</th><th>Serviço</th><th>Área</th><th>Horas</th><th>h/ha</th><th>Custo</th><th>R$/ha</th></tr>'+tab
     +'<tr class="tot"><td>Total</td><td></td><td>'+f2(HA)+' ha</td><td>'+f1(H)+' h</td><td>'+(HA?f2(H/HA):'–')+'</td><td>'+rs(C)+'</td><td>'+(HA?rs(C/HA):'–')+'</td></tr></table></div>'
-    +rk;
+    +rk+pagto;
   var pg='<div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>Máquinas · '+esc(FAZ)+'</span></div><div class="ey">Relatório de máquinas</div><div class="tt">'+esc(per)+' · serviços fechados</div><div class="cx">'+corpo+'</div>'
     +'<div class="rod"><span>'+esc(FAZ)+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL · 1/1</span></div></div>';
   pdfAbrir('Relatório de máquinas','<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório de Máquinas · '+esc(FAZ)+'</title><style>'+pdfCss()+'</style></head><body>'+pg+'</body></html>');
