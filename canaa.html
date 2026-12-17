@@ -39,6 +39,7 @@ label{display:block;font-size:11.5px;color:var(--mu);margin:10px 0 4px;font-weig
 input,select{width:100%;padding:11px;border:1.5px solid var(--ln);border-radius:11px;font:500 14px Inter,Arial;background:#fff;color:var(--tx)}
 input:focus,select:focus{outline:none;border-color:var(--vm)}
 .two{display:flex;gap:8px}.two>div{flex:1}
+.ck{display:flex;align-items:center;gap:10px;padding:9px 2px;font-size:14px;border-bottom:1px solid var(--ln);cursor:pointer}.ck input{width:20px;height:20px;padding:0;margin:0;accent-color:var(--vm)}.cktot{font-size:13px;margin:8px 0 0;color:var(--tx)}
 .calc{font-size:12.5px;color:var(--vm);font-weight:700;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#16261a;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;display:none;z-index:60}
 .off{margin:12px 14px;background:#FDECEA;color:#B71C1C;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:600;display:none}
@@ -238,21 +239,31 @@ function rServ(){
   $('l-fe').innerHTML=fe.length?fe.map(linhaServ).join(''):'<div class="empty">Nenhum serviço fechado ainda.</div>'; $('l-fe-n').textContent=fe.length+' serviço(s)';
 }
 function opcAreas(sel){ return '<option value="">Escolha…</option>'+AREAS.map(function(a){return '<option value="'+a.id+'"'+(a.id===sel?' selected':'')+'>'+a.l+' · '+f2(a.ha)+' ha</option>';}).join(''); }
+/* v1.5: mais de um pasto no mesmo serviço (quadradinhos; a área é somada) */
+function chkAreas(pref,sel){ sel=sel||[]; return '<div id="'+pref+'-areas">'+AREAS.map(function(a){ return '<label class="ck"><input type="checkbox" value="'+a.id+'"'+(sel.indexOf(a.id)>=0?' checked':'')+' onchange="totAreas(\''+pref+'\')"> '+esc(a.l)+' · '+f2(a.ha)+' ha</label>'; }).join('')+'</div><div class="cktot" id="'+pref+'-tot"></div>'; }
+function lerAreas(pref){ var box=$(pref+'-areas'); if(!box) return null; var ids=[].slice.call(box.querySelectorAll('input:checked')).map(function(i){return i.value;});
+  var L=AREAS.filter(function(a){return ids.indexOf(a.id)>=0;}); if(!L.length) return null;
+  var ha=Math.round(L.reduce(function(t,a){return t+n(a.ha);},0)*100)/100, nomes=L.map(function(a){return a.l;}), l;
+  if(L.length===1) l=nomes[0];
+  else if(nomes.every(function(x){return /^Pasto\s+/i.test(x);})){ var nn=nomes.map(function(x){return x.replace(/^Pasto\s+/i,'');}); l='Pastos '+nn.slice(0,-1).join(', ')+' e '+nn[nn.length-1]; }
+  else l=nomes.slice(0,-1).join(', ')+' e '+nomes[nomes.length-1];
+  return { id:L.map(function(a){return a.id;}).join(','), l:l, ha:ha, n:L.length }; }
+function totAreas(pref){ var a=lerAreas(pref), e=$(pref+'-tot'); if(e) e.innerHTML=a?(a.n>1?'Total: <b>'+f2(a.ha)+' ha</b> ('+a.n+' pastos)':'Total: <b>'+f2(a.ha)+' ha</b>'):'<span style="color:var(--mu)">Marque o(s) pasto(s)</span>'; }
 function abrirServicoForm(){
   var tr=D.tratores.filter(function(t){return t.Ativo!=='nao';});
   abrirMdl('<h3>Abrir serviço</h3>'
-   +'<label>Pasto / piquete</label><select id="f-area">'+opcAreas('')+'</select>'
+   +'<label>Pasto(s) — pode marcar mais de um</label>'+chkAreas('f',[])
    +'<label>Serviço</label><select id="f-serv">'+SERVICOS_PADRAO.map(function(s){return '<option>'+s+'</option>';}).join('')+'</select>'
    +'<div class="two"><div><label>Trator</label><select id="f-tr" onchange="sugVh()">'+tr.map(function(t){return '<option>'+esc(t.Trator)+'</option>';}).join('')+'</select></div>'
    +'<div><label>R$ por hora</label><input id="f-vh" type="number" step="0.01"></div></div>'
    +'<label>Operador (recebe no app dele)</label><select id="f-op"><option value="">Sem operador (mandar por WhatsApp)</option>'+(D.operadores||[]).filter(function(o){return o.Ativo!=='nao';}).map(function(o){return '<option>'+esc(o.Nome)+'</option>';}).join('')+'</select>'
    +'<div class="two"><div><label>Data</label><input id="f-dt" type="date" value="'+hoje()+'"></div><div><label>Horímetro inicial</label><input id="f-hi" type="number" step="0.1" inputmode="decimal"></div></div>'
    +'<button class="btn" style="width:100%;margin:16px 0 0" onclick="salvarServico(this)">Abrir serviço</button>');
-  sugVh();
+  sugVh(); totAreas('f');
 }
 function sugVh(){ var t=D.tratores.find(function(x){return x.Trator===($('f-tr')||{}).value;}); if(t&&$('f-vh')) $('f-vh').value=n(t.Valor_Hora); }
 function salvarServico(bt){
-  var id=$('f-area').value, a=AREAS.find(function(x){return x.id===id;}), hi=n($('f-hi').value);
+  var a=lerAreas('f'), hi=n($('f-hi').value);
   if(!a){alert('Escolha o pasto.');return;} if(!(hi>0)){alert('Digite o horímetro inicial.');return;}
   bt.disabled=true; bt.textContent='Salvando…';
   api('abrir_servico',{area_id:a.id,area:a.l,area_ha:a.ha,servico:$('f-serv').value,trator:$('f-tr').value,valor_hora:n($('f-vh').value),data:$('f-dt').value,hor_ini:hi,operador:$('f-op').value},function(r){
@@ -268,16 +279,17 @@ function enviarLink(id){ var s=D.servicos.find(function(x){return x.ID===id;}); 
 function editarServ(id){
   var s=D.servicos.find(function(x){return x.ID===id;}); if(!s) return;
   abrirMdl('<h3>Editar serviço</h3><div class="sub">'+esc(s.Area)+' · '+dBR(s.Data)+'</div>'
-   +'<label>Pasto</label><select id="e-area">'+opcAreas(String(s.Area_ID||'').split(',')[0])+'</select>'
+   +'<label>Pasto(s) — pode marcar mais de um</label>'+chkAreas('e',areasDe(s))
    +'<label>Serviço</label><select id="e-serv">'+SERVICOS_PADRAO.concat(SERVICOS_PADRAO.indexOf(s.Servico)<0&&s.Servico?[s.Servico]:[]).map(function(x){return '<option'+(x===s.Servico?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>'
    +'<div class="two"><div><label>Data</label><input id="e-dt" type="date" value="'+esc(s.Data)+'"></div><div><label>R$ por hora</label><input id="e-vh" type="number" step="0.01" value="'+n(s.Valor_Hora)+'"></div></div>'
    +(s.Origem==='historico'?'':'<div class="two"><div><label>Horímetro inicial</label><input id="e-hi" type="number" step="0.1" value="'+(s.Horimetro_Inicial===''?'':n(s.Horimetro_Inicial))+'"></div><div><label>Horímetro final</label><input id="e-hf" type="number" step="0.1" value="'+(s.Horimetro_Final===''?'':n(s.Horimetro_Final))+'"></div></div>')
    +'<button class="btn" style="width:100%;margin:16px 0 0" onclick="salvarEdicao(\''+id+'\',this)">Salvar</button>'
    +'<button class="btn o" style="width:100%;margin:8px 0 0;color:#C62828;border-color:#C62828" onclick="excluirServ(\''+id+'\')">Excluir serviço</button>');
+  totAreas('e');
 }
 function salvarEdicao(id,bt){
   var d={id:id,Servico:$('e-serv').value,Data:$('e-dt').value,Valor_Hora:n($('e-vh').value)};
-  var ea=$('e-area')&&$('e-area').value, aa=AREAS.find(function(x){return x.id===ea;}); if(aa){ d.Area_ID=aa.id; d.Area=aa.l; d.Area_ha=aa.ha; }
+  var aa=lerAreas('e'); if(!aa){ alert('Marque pelo menos um pasto.'); return; } d.Area_ID=aa.id; d.Area=aa.l; d.Area_ha=aa.ha;
   if($('e-hi')){ if($('e-hi').value!=='') d.Horimetro_Inicial=n($('e-hi').value); if($('e-hf').value!=='') d.Horimetro_Final=n($('e-hf').value); }
   bt.disabled=true; api('editar_servico',d,function(r){ if(!r.ok){bt.disabled=false;alert('Não salvou: '+(r.erro||''));return;} fecharMdl(); toast('Serviço atualizado.'); carregar(); });
 }
