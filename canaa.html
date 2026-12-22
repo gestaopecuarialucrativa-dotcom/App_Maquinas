@@ -237,7 +237,7 @@ function linhaServ(s){
   return '<div class="row" style="flex-wrap:wrap"><div style="min-width:0;flex:1 1 230px"><b>'+esc(s.Area)+'</b> · '+esc(s.Servico)+'<div class="sub">'+dBR(s.Data)+' · '+esc(s.Trator)
    +(s.Operador?' · '+esc(s.Operador):'')+(ab?(n(s.Horimetro_Inicial)?' · início '+f1(s.Horimetro_Inicial):' · horímetro vem do app'):' · '+f1(s.Horas)+' h · '+rs0(s.Custo))+'</div></div>'
    +'<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">'+(ab?'<button class="pill wa" onclick="enviarLink(\''+s.ID+'\')">enviar link</button>':(s.Origem==='historico'?'<span class="pill ne">relatório</span>':'<span class="pill ok">fechado</span>'))
-   +(rotaDe(s.ID)?'<button class="pill ok" onclick="verCaminho(\''+s.ID+'\')">caminho '+f1(rotaDe(s.ID).Km)+' km</button>':'')+(diasDe(s.ID).length?'<button class="pill ok" onclick="verDiario(\''+s.ID+'\')">diário</button>':'')+'<button class="pill ne" onclick="editarServ(\''+s.ID+'\')">editar</button></div></div>';
+   +(rotaDe(s.ID)?'<button class="pill ok" onclick="verCaminho(\''+s.ID+'\')">caminho '+f1(rotaDe(s.ID).Km)+' km</button>':'')+(diasDe(s.ID).length?'<button class="pill ok" onclick="verDiario(\''+s.ID+'\')">relatório</button>':'')+'<button class="pill ne" onclick="editarServ(\''+s.ID+'\')">editar</button></div></div>';
 }
 function rServ(){
   var ab=D.servicos.filter(function(s){return s.Status==='aberto';}), fe=D.servicos.filter(function(s){return s.Status==='fechado';}).sort(function(a,b){return String(b.Data).localeCompare(String(a.Data));});
@@ -378,18 +378,60 @@ function pastosDe(id){ var T={}; diasDe(id).forEach(function(x){ if(x.Tipo!=='pa
 function quandoTxt(q){ q=String(q||''); return q.length>=16?q.substring(8,10)+'/'+q.substring(5,7)+' '+q.substring(11,16):q; }
 function fotoId(u){ var m=String(u||'').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); return m?(m[1]||m[2]):''; }
 function fotoHTML(u){ var id=fotoId(u); if(!u) return ''; return '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+(id?'<img src="https://drive.google.com/thumbnail?id='+id+'&sz=w400" style="width:100%;max-width:260px;border-radius:10px;display:block;margin-top:6px" onerror="this.outerHTML=\'ver foto\'">':'ver foto')+'</a>'; }
-function verDiario(id){ var s=D.servicos.find(function(x){return x.ID===id;}), L=diasDe(id), P=pastosDe(id);
-  var nome={inicio:'Começou',parada:'Parou',fim:'Terminou o serviço'};
-  var h=L.map(function(x){ var t='<div class="row" style="display:block"><b>'+(nome[x.Tipo]||x.Tipo)+'</b> <span class="sub">'+quandoTxt(x.Quando)+' · '+esc(x.Operador)+'</span>';
-    if(x.Tipo==='inicio'||x.Tipo==='fim') t+='<div class="sub">Horímetro '+f1(x.Horimetro)+'</div>'+fotoHTML(x.Foto);
-    if(x.Tipo==='parada') t+='<div class="sub">'+f1(x.Km)+' km · '+(x.Min||0)+' min'+(x.Motivo?' · '+esc(x.Motivo):'')+(x.Pastos?'<br>Passou por: '+esc(x.Pastos):'')+'</div>';
-    return t+'</div>'; }).join('');
-  var av=(D.dias||[]).filter(function(x){ return x.Tipo==='aviso' && s && String(x.Operador)===String(s.Operador) && String(x.Quando).substring(0,10)>=String(s.Data).substring(0,10); });
-  abrirMdl('<h3>Diário do trator</h3><div class="sub" style="margin-bottom:8px">'+esc(s?s.Area+' · '+s.Servico:'')+'</div>'
-    +(P.length?'<div style="font-weight:800;color:#1f6b33;margin:6px 0 4px">Passou por</div>'+P.map(function(p){ return '<div class="row"><span>'+esc(p.n)+'</span><b>'+p.txt+'</b></div>'; }).join(''):'')
-    +'<div style="font-weight:800;color:#1f6b33;margin:12px 0 4px">Dia a dia</div>'+(h||'<div class="sub">Nada ainda.</div>')
+/* v1.9: relatório do serviço pro consultor — cada dia numa linha, totais em cima, PDF com o mapa do serviço */
+function diaDe(x){ return String((x.Tipo==='parada'?(x.Inicio||x.Quando):x.Quando)||'').replace(/^'/,'').substring(0,10); }
+function hmin(m){ m=Math.round(n(m)); return m>=60?Math.floor(m/60)+'h'+('0'+(m%60)).slice(-2):m+' min'; }
+function porDia(id){ var M={}, O=[];
+  diasDe(id).forEach(function(x){ if(x.Tipo==='aviso') return; var d=diaDe(x); if(!d) return; if(!M[d]){ M[d]={ d:d, op:{}, ini:'', fim:'', min:0, km:0, pz:{}, hi:'', hf:'', tr:0 }; O.push(d); } var g=M[d];
+    if(x.Operador) g.op[x.Operador]=1; var hh=String(x.Quando||'').substring(11,16);
+    if(x.Tipo==='inicio'){ if(!g.ini) g.ini=hh; if(n(x.Horimetro)&&!g.hi) g.hi=x.Horimetro; }
+    if(x.Tipo==='parada'){ g.fim=hh; g.min+=n(x.Min); g.km+=n(x.Km); g.tr++; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(m){ var nm=m[1]||m[4]; g.pz[nm]=(g.pz[nm]||0)+(m[1]?(+m[2]*60+ +m[3]):+m[5]); } }); }
+    if(x.Tipo==='fim'){ g.fim=hh; if(n(x.Horimetro)) g.hf=x.Horimetro; } });
+  return O.sort().map(function(d){ var g=M[d]; g.ops=Object.keys(g.op).join(', '); g.pastos=Object.keys(g.pz).sort(function(a,b){ return g.pz[b]-g.pz[a]; }).join(', '); return g; }); }
+function totServ(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), t={ dias:L.length, min:0, km:0 }; L.forEach(function(g){ t.min+=g.min; t.km+=g.km; });
+  t.horim=n(s.Horas)>0; t.horas=t.horim?n(s.Horas):t.min/60; t.valor=t.horim?n(s.Custo):t.horas*n(s.Valor_Hora); return t; }
+function verDiario(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), P=pastosDe(id), t=totServ(id);
+  var kp=function(v,l){ return '<div style="flex:1;min-width:70px;background:#f3f6f2;border-radius:10px;padding:9px 10px"><b style="display:block;font-size:17px;color:#123d1d">'+v+'</b><span class="sub">'+l+'</span></div>'; };
+  var dias=L.slice().reverse().map(function(g){ return '<div class="row" style="display:block;padding:10px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+dBR(g.d).substring(0,5)+' · '+esc(g.ops||'—')+'</b><b>'+hmin(g.min)+'</b></div>'
+      +'<div class="sub">'+(g.ini?g.ini:'?')+' às '+(g.fim||'…')+' · '+f1(g.km)+' km'+(g.tr>1?' · '+g.tr+' trechos':'')+(g.hi?' · horímetro '+f1(g.hi)+(g.hf?' → '+f1(g.hf):''):'')+'</div>'
+      +(g.pastos?'<div class="sub">'+esc(g.pastos)+'</div>':'')+'</div>'; }).join('');
+  var av=(D.dias||[]).filter(function(x){ return x.Tipo==='aviso' && String(x.Operador)===String(s.Operador) && String(x.Quando).substring(0,10)>=String(s.Data).substring(0,10); });
+  abrirMdl('<h3>Relatório do serviço</h3><div class="sub" style="margin-bottom:10px">'+esc(s.Servico+' · '+s.Area)+' · '+esc(s.Trator||'')+'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'+kp(t.dias,'dias')+kp(hmin(t.min),'trabalhando')+kp(f1(t.km)+' km','rodou')+kp(rs0(t.valor),t.horim?'pelo horímetro':'estimado pelo GPS')+'</div>'
+    +(t.horim?'':'<div class="sub" style="margin-top:6px">Estimado = horas do GPS × '+rs0(s.Valor_Hora)+'/h. O valor certo sai do horímetro quando fechar.</div>')
+    +'<div style="font-weight:800;color:#1f6b33;margin:14px 0 2px">Dia a dia</div>'+(dias||'<div class="sub">Nada ainda.</div>')
+    +(P.length?'<div style="font-weight:800;color:#1f6b33;margin:12px 0 4px">Tempo em cada pasto</div>'+P.map(function(p){ return '<div class="row"><span>'+esc(p.n)+'</span><b>'+p.txt+'</b></div>'; }).join(''):'')
     +(av.length?'<div style="font-weight:800;color:#1f6b33;margin:12px 0 4px">Como estava o serviço (aviso do almoço)</div>'+av.map(function(x){ return '<div class="row"><span>'+quandoTxt(x.Quando)+'</span><b>'+esc(x.Resposta)+'</b></div>'; }).join(''):'')
-    +'<button class="btn o" style="width:100%;margin:14px 0 0" onclick="fecharMdl()">Fechar</button>'); }
+    +'<div style="display:flex;gap:8px;margin:14px 0 0">'+(rotaDe(id)?'<button class="btn o" style="flex:1" onclick="verCaminho(\''+id+'\',\'__res\')">Ver mapa</button>':'')+'<button class="btn" style="flex:1" onclick="pdfServico(\''+id+'\')">PDF do serviço</button></div>'
+    +'<button class="btn o" style="width:100%;margin:8px 0 0" onclick="fecharMdl()">Fechar</button>'); }
+/* trechos dentro dos pastos do serviço (sem ida e volta do galpão) */
+function cmResumo(id,SG){ var sv=D.servicos.filter(function(x){ return x.ID===id; })[0]||{}, ids=String(sv.Area_ID||'').split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+  var nomes=ids.map(function(i){ var a=AREAS.filter(function(q){ return q.id===i; })[0]; return a?a.l:''; }).filter(Boolean);
+  var PZ=CANAA_MAPA.filter(function(z){ return z.t!=='f'&&z.t!=='x'&&(nomes.length?nomes.indexOf(z.n)>=0:/^Pasto/.test(z.n||'')); });
+  var dentro=function(q){ return PZ.some(function(z){ var c=z.c, ins=false; for(var i=0,j=c.length-1;i<c.length;j=i++){ if(((c[i][1]>q[1])!==(c[j][1]>q[1]))&&(q[0]<(c[j][0]-c[i][0])*(q[1]-c[i][1])/((c[j][1]-c[i][1])||1e-12)+c[i][0])) ins=!ins; } return ins; }); };
+  var NV=[]; SG.forEach(function(g){ var cur=null; g.p.forEach(function(q){ if(dentro(q)){ if(!cur){ cur={ d:'__res', p:[] }; NV.push(cur); } cur.p.push(q); } else cur=null; }); });
+  return NV.filter(function(g){ return g.p.length>1; }); }
+function svgResumo(SGv,W){ var T=[]; CANAA_MAPA.forEach(function(g){ g.c.forEach(function(q){ T.push(q); }); });
+  var x0=Math.min.apply(null,T.map(function(q){return q[0];})), x1=Math.max.apply(null,T.map(function(q){return q[0];})), y0=Math.min.apply(null,T.map(function(q){return q[1];})), y1=Math.max.apply(null,T.map(function(q){return q[1];}));
+  var k=Math.cos((y0+y1)/2*Math.PI/180), sc=(W-24)/((x1-x0)*k||1e-6), H=Math.round((y1-y0)*sc+24), xy=function(q){ return (12+(q[0]-x0)*k*sc).toFixed(1)+','+(H-12-(q[1]-y0)*sc).toFixed(1); }, g='', cor={f:'#e3ecd9',x:'#7a9a6e',p:'#b9d8a3'};
+  CANAA_MAPA.forEach(function(z){ g+='<polygon points="'+z.c.map(xy).join(' ')+'" fill="'+(z.n==='Praça'?'#f2c46b':(cor[z.t]||'#b9d8a3'))+'" stroke="#fff" stroke-width="1.2"/>'; });
+  CANAA_MAPA.forEach(function(z){ if(!/^Pasto/.test(z.n)) return; var cx=0,cy=0; z.c.forEach(function(q){ var a=xy(q).split(','); cx+=+a[0]; cy+=+a[1]; }); g+='<text x="'+(cx/z.c.length).toFixed(0)+'" y="'+(cy/z.c.length).toFixed(0)+'" font-size="11" font-weight="800" fill="#1f4d2a" text-anchor="middle">'+esc(z.n)+'</text>'; });
+  SGv.forEach(function(sg){ g+='<polyline points="'+sg.p.map(xy).join(' ')+'" fill="none" stroke="#3B6D11" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".7"/>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="height:100mm;width:auto;max-width:100%;display:block;margin:0 auto;background:#f3f6f2;border-radius:3mm">'+g+'</svg>'; }
+function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), P=pastosDe(id), t=totServ(id);
+  var monta=function(mapa){
+    var tab=L.map(function(g){ return '<tr><td>'+dBR(g.d).substring(0,5)+'</td><td>'+esc(g.ops)+'</td><td>'+(g.ini||'?')+' às '+(g.fim||'…')+'</td><td>'+hmin(g.min)+'</td><td>'+f1(g.km)+'</td><td>'+esc(g.pastos)+'</td></tr>'; }).join('');
+    var corpo='<div class="kp"><div><b>'+t.dias+'</b><span>Dias trabalhados</span></div><div><b>'+hmin(t.min)+'</b><span>Trabalhando (GPS)</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div><div><b>'+rs0(t.valor)+'</b><span>'+(t.horim?'Valor pelo horímetro':'Valor estimado')+'</span></div></div>'
+      +'<div class="nt">'+esc(s.Trator||'')+' · '+rs0(s.Valor_Hora)+'/h'+(n(s.Area_ha)?' · '+f1(s.Area_ha)+' ha':'')+(t.horim?' · horímetro '+f1(s.Horimetro_Inicial)+' → '+f1(s.Horimetro_Final)+' ('+f1(s.Horas)+' h)':' · ainda aberto: o valor certo sai do horímetro')+'</div>'
+      +(mapa?'<div class="g">Onde o serviço foi feito</div><div class="mapw">'+mapa+'</div>':'')
+      +'<div class="g">Dia a dia</div><div class="tbw"><table class="tb"><tr><th>Dia</th><th>Operador</th><th>Horário</th><th>Trabalhando</th><th>Km</th><th>Pastos</th></tr>'+(tab||'<tr><td colspan="6">Nada ainda.</td></tr>')
+      +(L.length>1?'<tr class="tot"><td>Total</td><td></td><td></td><td>'+hmin(t.min)+'</td><td>'+f1(t.km)+'</td><td></td></tr>':'')+'</table></div>'
+      +(P.length?'<div class="g">Tempo em cada pasto</div>'+P.map(function(p){ var mx=P[0].min||1; return '<div class="r"><span>'+esc(p.n)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(p.min/mx*100))+'%"></i></div><b>'+p.txt+'</b></div>'; }).join(''):'');
+    var pg='<div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>Máquinas · '+esc(FAZ)+'</span></div><div class="ey">Relatório do serviço</div><div class="tt">'+esc(s.Servico+' · '+s.Area)+'</div><div class="cx">'+corpo+'</div>'
+      +'<div class="rod"><span>'+esc(FAZ)+' · '+dBR(s.Data)+(s.Fechado_Em?' a '+dBR(s.Fechado_Em):' até hoje')+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL</span></div></div>';
+    pdfAbrir('Relatório do serviço','<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Serviço · '+esc(s.Area)+' · '+esc(FAZ)+'</title><style>'+pdfCss()+'</style></head><body>'+pg+'</body></html>'); };
+  if(!rotaDe(id)){ monta(''); return; }
+  toast('Montando o PDF…'); api('ver_rota',{id:id},function(r){ var SG=r&&r.ok?cmSegs(r.coords):[], R=cmResumo(id,SG); monta(R.length?svgResumo(R,340):''); }); }
 function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
 /* v1.7: o caminho vem separado por dia ("#2026-12-22" marca o começo de cada trecho); cada dia tem uma cor e dá pra ver um dia só */
 var CM_CORES=['#1d4f91','#00897b','#7b4fa0','#8d6e63','#3949ab','#9e9d24','#5d4037','#0277bd'], CM_ULT=null;
