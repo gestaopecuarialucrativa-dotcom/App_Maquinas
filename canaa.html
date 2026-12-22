@@ -234,9 +234,9 @@ function gAnel(P,H){
 // ── serviços ──
 function linhaServ(s){
   var ab=s.Status==='aberto';
-  return '<div class="row"><div style="min-width:0"><b>'+esc(s.Area)+'</b> · '+esc(s.Servico)+'<div class="sub">'+dBR(s.Data)+' · '+esc(s.Trator)
+  return '<div class="row" style="flex-wrap:wrap"><div style="min-width:0;flex:1 1 230px"><b>'+esc(s.Area)+'</b> · '+esc(s.Servico)+'<div class="sub">'+dBR(s.Data)+' · '+esc(s.Trator)
    +(s.Operador?' · '+esc(s.Operador):'')+(ab?(n(s.Horimetro_Inicial)?' · início '+f1(s.Horimetro_Inicial):' · horímetro vem do app'):' · '+f1(s.Horas)+' h · '+rs0(s.Custo))+'</div></div>'
-   +'<div style="display:flex;gap:5px;flex-shrink:0">'+(ab?'<button class="pill wa" onclick="enviarLink(\''+s.ID+'\')">enviar link</button>':(s.Origem==='historico'?'<span class="pill ne">relatório</span>':'<span class="pill ok">fechado</span>'))
+   +'<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">'+(ab?'<button class="pill wa" onclick="enviarLink(\''+s.ID+'\')">enviar link</button>':(s.Origem==='historico'?'<span class="pill ne">relatório</span>':'<span class="pill ok">fechado</span>'))
    +(rotaDe(s.ID)?'<button class="pill ok" onclick="verCaminho(\''+s.ID+'\')">caminho '+f1(rotaDe(s.ID).Km)+' km</button>':'')+(diasDe(s.ID).length?'<button class="pill ok" onclick="verDiario(\''+s.ID+'\')">diário</button>':'')+'<button class="pill ne" onclick="editarServ(\''+s.ID+'\')">editar</button></div></div>';
 }
 function rServ(){
