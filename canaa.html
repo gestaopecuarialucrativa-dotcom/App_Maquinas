@@ -57,6 +57,7 @@ input:focus,select:focus{outline:none;border-color:var(--vm)}
   <button class="fab" onclick="abrirServicoForm()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Abrir serviço</button>
  </div>
  <div class="cards"><div class="kc"><b id="k-hha">–</b><span>h por hectare</span></div><div class="kc"><b id="k-rha">–</b><span>R$ por hectare</span></div><div class="kc"><b id="k-ab" style="color:var(--wa)">0</b><span>em aberto</span></div></div>
+ <div id="alerta-trator"></div>
  <div class="sec"><div class="h">Mapa dos serviços <span>toque no pino</span></div><div id="mapa-ini"></div></div>
  <div class="sec"><div class="h">Eficiência por pasto <span>h/ha · menor é melhor</span></div><div id="g-efic"></div></div>
  <div class="sec"><div class="h">Horas por pasto</div><div id="g-anel"></div></div>
@@ -183,8 +184,17 @@ function render(){
   $('k-hha').textContent=HA?f2(H/HA):'–'; $('k-rha').textContent=HA?rs0(C/HA):'–';
   $('k-ab').textContent=D.servicos.filter(function(s){return s.Status==='aberto';}).length;
   $('mapa-ini').innerHTML=mapaHTML(P,true);
-  gEfic(P); gAnel(P,H); rServ(); rPag(); rAj();
+  gEfic(P); gAnel(P,H); rServ(); rPag(); rAj(); alertaTrator();
 }
+/* v1.10: tarja quando o tratorista não ligou o app (serviço aberto, seg a sáb: até 8h sem começar, ou depois das 12h30 sem voltar) */
+function alertaTrator(){ var b=$('alerta-trator'); if(!b) return; var d=new Date(), hj=hoje(), m=d.getHours()*60+d.getMinutes(), L=[];
+  if(d.getDay()!==0&&m>=480&&m<1080) D.servicos.filter(function(s){ return s.Status==='aberto'&&s.Operador&&String(s.Data).substring(0,10)<=hj; }).forEach(function(s){
+    var ev=diasDe(s.ID).filter(function(x){ return String(x.Quando).substring(0,10)===hj&&(x.Tipo==='inicio'||x.Tipo==='parada'||x.Tipo==='fim'); });
+    var ult=ev[ev.length-1], trab=ult&&ult.Tipo==='inicio', tarde=ev.some(function(x){ return x.Tipo==='inicio'&&String(x.Quando).substring(11,16)>='12:00'; });
+    if(trab) return;
+    if(!ev.length) L.push(esc(String(s.Operador).split(' ')[0])+' ainda não ligou o app hoje <span style="font-weight:400">('+esc(s.Area)+')</span>');
+    else if(m>=780&&!tarde) L.push(esc(String(s.Operador).split(' ')[0])+' não ligou o app depois do almoço <span style="font-weight:400">(parou às '+String(ult.Quando).substring(11,16)+')</span>'); });
+  b.innerHTML=L.map(function(t){ return '<div style="margin:10px 14px 0;background:#FFF3CD;color:#6b4e00;border-radius:12px;padding:11px 13px;font-size:13.5px;font-weight:700;line-height:1.35">'+t+'</div>'; }).join(''); }
 
 // ── mapa com pino de trator ──
 function mapaHTML(P,peq){
