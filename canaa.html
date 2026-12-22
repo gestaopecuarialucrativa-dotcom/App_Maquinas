@@ -391,10 +391,20 @@ function verDiario(id){ var s=D.servicos.find(function(x){return x.ID===id;}), L
     +(av.length?'<div style="font-weight:800;color:#1f6b33;margin:12px 0 4px">Como estava o serviço (aviso do almoço)</div>'+av.map(function(x){ return '<div class="row"><span>'+quandoTxt(x.Quando)+'</span><b>'+esc(x.Resposta)+'</b></div>'; }).join(''):'')
     +'<button class="btn o" style="width:100%;margin:14px 0 0" onclick="fecharMdl()">Fechar</button>'); }
 function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
-function verCaminho(id){
-  abrirMdl('<h3>Caminho do trator</h3><div id="cm-box" class="sub">Carregando…</div>');
-  api('ver_rota',{id:id},function(r){ var b=$('cm-box'); if(!b) return; if(!r.ok){ b.textContent=r.erro||'Sem caminho.'; return; }
-    var P=String(r.coords||'').split(';').filter(Boolean).map(function(x){ var q=x.split(','); return [parseFloat(q[0]),parseFloat(q[1])]; }).filter(function(q){ return !isNaN(q[0])&&!isNaN(q[1]); });
+/* v1.7: o caminho vem separado por dia ("#2026-12-22" marca o começo de cada trecho); cada dia tem uma cor e dá pra ver um dia só */
+var CM_CORES=['#1d4f91','#00897b','#7b4fa0','#8d6e63','#3949ab','#9e9d24','#5d4037','#0277bd'], CM_ULT=null;
+function cmSegs(coords){ var S=[], cur=null; String(coords||'').split(';').forEach(function(x){ x=x.trim(); if(!x) return;
+    if(x.charAt(0)==='#'){ cur={ d:x.slice(1), p:[] }; S.push(cur); return; }
+    var q=x.split(','), a=[parseFloat(q[0]),parseFloat(q[1])]; if(isNaN(a[0])||isNaN(a[1])) return; if(!cur){ cur={ d:'', p:[] }; S.push(cur); } cur.p.push(a); });
+  return S.filter(function(g){ return g.p.length>1; }); }
+function verCaminho(id,dia){
+  if(!dia||!CM_ULT||CM_ULT.id!==id){ abrirMdl('<h3>Caminho do trator</h3><div id="cm-box" class="sub">Carregando…</div>'); }
+  var desenhar=function(r){ var b=$('cm-box'); if(!b) return; if(!r.ok){ b.textContent=r.erro||'Sem caminho.'; return; }
+    CM_ULT={ id:id, r:r };
+    var SG=cmSegs(r.coords), DIAS=[]; SG.forEach(function(g){ if(DIAS.indexOf(g.d)<0) DIAS.push(g.d); });
+    var corDe=function(d){ return CM_CORES[Math.max(0,DIAS.indexOf(d))%CM_CORES.length]; };
+    var SGv=dia?SG.filter(function(g){ return g.d===dia; }):SG;
+    var P=[]; SGv.forEach(function(g){ P=P.concat(g.p); });
     if(P.length<2){ b.textContent='Caminho muito curto.'; return; }
     // v1.4: paradas = lon,lat,minutos,hora
     var PR=String(r.paradas||'').split(';').filter(Boolean).map(function(x){ var q=x.split(','); return {lon:parseFloat(q[0]),lat:parseFloat(q[1]),min:parseInt(q[2],10)||0,h:q[3]||''}; }).filter(function(q){ return !isNaN(q.lon)&&!isNaN(q.lat); });
@@ -408,19 +418,23 @@ function verCaminho(id){
       g+='<polygon points="'+z.c.map(xy).join(' ')+'" fill="'+fill+'" stroke="#fff" stroke-width="1.2" opacity="'+(z.t==='x'?'.75':'1')+'"/>'; });
     CANAA_MAPA.forEach(function(z){ if(!/^Pasto/.test(z.n)) return; var cx=0,cy=0; z.c.forEach(function(q){ var a=xy(q).split(','); cx+=+a[0]; cy+=+a[1]; }); cx/=z.c.length; cy/=z.c.length;
       g+='<text x="'+cx.toFixed(0)+'" y="'+cy.toFixed(0)+'" font-size="11" font-weight="800" fill="#1f4d2a" text-anchor="middle">'+esc(z.n)+'</text>'; });
-    var pts=P.map(xy);
-    g+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#1d4f91" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
-    g+='<circle cx="'+pts[0].split(',')[0]+'" cy="'+pts[0].split(',')[1]+'" r="6" fill="#1d4f91" stroke="#fff" stroke-width="2"/>';
-    g+='<circle cx="'+pts[pts.length-1].split(',')[0]+'" cy="'+pts[pts.length-1].split(',')[1]+'" r="6" fill="#1f6b33" stroke="#fff" stroke-width="2"/>';
+    SGv.forEach(function(sg){ var pts=sg.p.map(xy), c=corDe(sg.d);
+      g+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+c+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+      g+='<circle cx="'+pts[0].split(',')[0]+'" cy="'+pts[0].split(',')[1]+'" r="4.5" fill="'+c+'" stroke="#fff" stroke-width="1.5"/>'; });
     PR.forEach(function(q,i){ var a=xy([q.lon,q.lat]).split(','); g+='<circle cx="'+a[0]+'" cy="'+a[1]+'" r="9" fill="#E9A23B" stroke="#fff" stroke-width="2"/><text x="'+a[0]+'" y="'+(+a[1]+3.5)+'" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">'+(i+1)+'</text>'; });
-    var parado=PR.reduce(function(a,q){ return a+q.min; },0), tot=n(r.min);
+    var parado=PR.reduce(function(a,q){ return a+q.min; },0), tot=n(r.min), kmT=n(r.km);
     var hm=function(m){ m=Math.round(m); return m>=60?Math.floor(m/60)+' h '+('0'+(m%60)).slice(-2)+' min':m+' min'; };
     var lista=PR.length?PR.map(function(q,i){ return '<div class="row"><div><b>Parada '+(i+1)+'</b> <span class="sub">'+esc(q.h)+'</span></div><b>'+hm(q.min)+'</b></div>'; }).join(''):'<div class="sub" style="padding:8px 0">Não parou 3 minutos ou mais em nenhum lugar.</div>';
-    b.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;background:#f3f6f2;border-radius:12px">'+g+'</svg>'
-      +'<div class="sub" style="margin:6px 0 10px">Azul = caminho · bolinha azul = saída · verde = fim · laranja = parada</div>'
-      +'<div class="row"><span>Andou</span><b>'+f1(r.km)+' km</b></div><div class="row"><span>Tempo total</span><b>'+hm(tot)+'</b></div>'
+    var kmDia=function(d){ var km=0, mi=0; diasDe(id).forEach(function(x){ if(x.Tipo==='parada'&&String(x.Inicio||x.Quando||'').replace(/^'/,'').substring(0,10)===d){ km+=n(x.Km); mi+=n(x.Min); } }); return {km:km,min:mi}; };
+    var dBRc=function(d){ return d?d.substring(8,10)+'/'+d.substring(5,7):'antes'; };
+    var chips=DIAS.length>1||dia?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px"><button class="pill '+(dia?'ne':'ok')+'" onclick="verCaminho(\''+id+'\')">todos os dias</button>'
+      +DIAS.map(function(d){ var t=kmDia(d); return '<button class="pill '+(dia===d?'ok':'ne')+'" style="border-left:6px solid '+corDe(d)+'" onclick="verCaminho(\''+id+'\',\''+d+'\')">'+dBRc(d)+(t.min?' · '+f1(t.km)+' km':'')+'</button>'; }).join('')+'</div>':'';
+    b.innerHTML=chips+'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;background:#f3f6f2;border-radius:12px">'+g+'</svg>'
+      +'<div class="sub" style="margin:6px 0 10px">'+(DIAS.length>1?'Cada cor é um dia · toque no dia pra ver só ele':'Linha = caminho · bolinha = onde começou')+' · laranja = parada</div>'
+      +(dia?(function(){ var t=kmDia(dia); tot=t.min; kmT=t.km; return '<div class="row"><span>Dia</span><b>'+dBRc(dia)+'</b></div>'; })():'')+'<div class="row"><span>Andou</span><b>'+f1(kmT)+' km</b></div><div class="row"><span>Tempo total</span><b>'+hm(tot)+'</b></div>'
       +'<div class="row"><span>Tempo parado</span><b>'+hm(parado)+'</b></div><div class="row"><span>Tempo andando</span><b>'+hm(Math.max(0,tot-parado))+'</b></div>'
-      +'<div style="font-weight:800;color:#1f6b33;margin:14px 0 4px">Paradas (3 min ou mais)</div>'+lista; });
+      +'<div style="font-weight:800;color:#1f6b33;margin:14px 0 4px">Paradas (3 min ou mais)</div>'+lista; };
+  if(dia&&CM_ULT&&CM_ULT.id===id) desenhar(CM_ULT.r); else api('ver_rota',{id:id},desenhar);
 }
 function linkApp(tk){ var id=(API.match(/\/s\/([^\/]+)\//)||[])[1]||''; return 'https://gestaopecuarialucrativa.com.br/gpl-trator.html?o='+tk+'&a='+id+'&f=canaa'; }   // v1.6: app GPL Trator
 function copiarApp(tk){ var l=linkApp(tk); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(l).then(function(){toast('Link do aplicativo copiado.');},function(){prompt('Copie o link:',l);}); } else prompt('Copie o link:',l); }
