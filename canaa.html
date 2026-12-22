@@ -421,6 +421,8 @@ function cmResumo(id,SG){ var sv=D.servicos.filter(function(x){ return x.ID===id
   var dentro=function(q){ return PZ.some(function(z){ var c=z.c, ins=false; for(var i=0,j=c.length-1;i<c.length;j=i++){ if(((c[i][1]>q[1])!==(c[j][1]>q[1]))&&(q[0]<(c[j][0]-c[i][0])*(q[1]-c[i][1])/((c[j][1]-c[i][1])||1e-12)+c[i][0])) ins=!ins; } return ins; }); };
   var NV=[]; SG.forEach(function(g){ var cur=null; g.p.forEach(function(q){ if(dentro(q)){ if(!cur){ cur={ d:'__res', p:[] }; NV.push(cur); } cur.p.push(q); } else cur=null; }); });
   return NV.filter(function(g){ return g.p.length>1; }); }
+function svgDois(SGv,W,dia){ var s0=CM_SAT, a, b; CM_SAT=false; a=svgResumo(SGv,W,dia); CM_SAT=true; b=svgResumo(SGv,W,dia); CM_SAT=s0;
+  return '<div style="display:flex;gap:4mm;align-items:flex-start;justify-content:center"><div style="flex:1;min-width:0">'+a+'<div class="nt" style="text-align:center;padding-top:1.5mm">Desenho</div></div><div style="flex:1;min-width:0">'+b+'<div class="nt" style="text-align:center;padding-top:1.5mm">Satélite</div></div></div>'; }
 function svgResumo(SGv,W,dia){ var PP=[]; SGv.forEach(function(g){ PP=PP.concat(g.p); }); var BX=cmCaixa(PP), x0=BX.x0, x1=BX.x1, y0=BX.y0, y1=BX.y1;
   var k=Math.cos((y0+y1)/2*Math.PI/180), sc=(W-24)/((x1-x0)*k||1e-6), H=Math.round((y1-y0)*sc+24), xy=function(q){ return (12+(q[0]-x0)*k*sc).toFixed(1)+','+(H-12-(q[1]-y0)*sc).toFixed(1); }, g=CM_SAT?satTiles(x0,x1,y0,y1,xy):'', cor={f:'#e3ecd9',x:'#7a9a6e',p:'#b9d8a3'};
   CANAA_MAPA.forEach(function(z){ if(CM_SAT&&z.t==='x') return; g+='<polygon points="'+z.c.map(xy).join(' ')+'" fill="'+(CM_SAT?(z.n==='Praça'?'rgba(242,196,107,.35)':'none'):(z.n==='Praça'?'#f2c46b':(cor[z.t]||'#b9d8a3')))+'" stroke="#fff" stroke-width="'+(CM_SAT?1.6:1.2)+'"/>'; });
@@ -429,13 +431,13 @@ function svgResumo(SGv,W,dia){ var PP=[]; SGv.forEach(function(g){ PP=PP.concat(
   SGv.forEach(function(sg){ g+=dia?'<polyline points="'+sg.p.map(xy).join(' ')+'" fill="none" stroke="'+(CM_SAT?'#ffd23f':'#1d4f91')+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
     :'<polyline points="'+sg.p.map(xy).join(' ')+'" fill="none" stroke="'+(CM_SAT?'#b6f36b':'#3B6D11')+'" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity="'+(CM_SAT?'.85':'.7')+'"/>'; });
   g+=cmRotulos(xy);
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="max-height:110mm;width:auto;max-width:100%;height:auto;display:block;margin:0 auto;background:#f3f6f2;border-radius:3mm">'+g+'</svg>'; }
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="max-height:105mm;width:100%;height:auto;display:block;margin:0 auto;background:#f3f6f2;border-radius:3mm">'+g+'</svg>'; }
 function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), P=pastosDe(id), t=totServ(id);
   var monta=function(mapa){
     var tab=L.map(function(g){ return '<tr><td>'+dBR(g.d).substring(0,5)+'</td><td>'+esc(g.ops)+'</td><td>'+(g.ini||'?')+' às '+(g.fim||'…')+'</td><td>'+hmin(g.min)+'</td><td>'+f1(g.km)+'</td><td>'+esc(g.pastos)+'</td></tr>'; }).join('');
     var corpo='<div class="kp"><div><b>'+t.dias+'</b><span>Dias trabalhados</span></div><div><b>'+hmin(t.min)+'</b><span>Trabalhando (GPS)</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div><div><b>'+rs0(t.valor)+'</b><span>'+(t.horim?'Valor pelo horímetro':'Valor estimado')+'</span></div></div>'
       +'<div class="nt">'+esc(s.Trator||'')+' · '+rs0(s.Valor_Hora)+'/h'+(n(s.Area_ha)?' · '+f1(s.Area_ha)+' ha':'')+(t.horim?' · horímetro '+f1(s.Horimetro_Inicial)+' → '+f1(s.Horimetro_Final)+' ('+f1(s.Horas)+' h)':' · ainda aberto: o valor certo sai do horímetro')+'</div>'
-      +(mapa?'<div class="g">'+esc(mapaTit)+'</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">'+(vDia?(CM_SAT?'Amarelo':'Azul')+' = caminho do trator no dia':(CM_SAT?'Verde-claro':'Verde')+' = trator, todos os dias, dentro dos pastos')+' · laranja = área a roçar ('+f1(cmHaTot())+' ha) · azul tracejado = contorno a cavalo</div>':'')
+      +(mapa?'<div class="g">'+esc(mapaTit)+'</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">'+(vDia?'Azul (desenho) / amarelo (satélite) = caminho do trator no dia':'Verde = trator, todos os dias, dentro dos pastos')+' · laranja = área a roçar ('+f1(cmHaTot())+' ha) · azul tracejado = contorno a cavalo</div>':'')
       +'<div class="g">Dia a dia</div><div class="tbw"><table class="tb"><tr><th>Dia</th><th>Operador</th><th>Horário</th><th>Trabalhando</th><th>Km</th><th>Pastos</th></tr>'+(tab||'<tr><td colspan="6">Nada ainda.</td></tr>')
       +(L.length>1?'<tr class="tot"><td>Total</td><td></td><td></td><td>'+hmin(t.min)+'</td><td>'+f1(t.km)+'</td><td></td></tr>':'')+'</table></div>'
       +(P.length?'<div class="g">Tempo em cada pasto</div>'+P.map(function(p){ var mx=P[0].min||1; return '<div class="r"><span>'+esc(p.n)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(p.min/mx*100))+'%"></i></div><b>'+p.txt+'</b></div>'; }).join(''):'');
@@ -446,7 +448,7 @@ function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||
   var vDia=(CM_VIEW.id===id&&CM_VIEW.dia!=='__res')?(CM_VIEW.dia===undefined?null:CM_VIEW.dia):null, temDia=CM_VIEW.id===id&&CM_VIEW.dia!=='__res';
   var mapaTit=(temDia?'Caminho do dia '+(vDia?dBR(vDia).substring(0,5):'(sem data)'):'Onde o serviço foi feito · todos os dias')+(CM_ZOOM==='__serv'?' · área do serviço':'');
   toast('Montando o PDF…'); api('ver_rota',{id:id},function(r){ var SG=r&&r.ok?cmSegs(r.coords):[];
-    var V=temDia?SG.filter(function(g){ return g.d===(vDia||''); }):cmResumo(id,SG); vDia=temDia; monta(V.length?svgResumo(V,340,temDia):''); }); }
+    var V=temDia?SG.filter(function(g){ return g.d===(vDia||''); }):cmResumo(id,SG); vDia=temDia; monta(V.length?svgDois(V,340,temDia):''); }); }
 function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
 /* v1.7: o caminho vem separado por dia ("#2026-12-22" marca o começo de cada trecho); cada dia tem uma cor e dá pra ver um dia só */
 /* v1.11: ampliar no pasto escolhido (no mapa e no PDF) */
@@ -471,11 +473,11 @@ function satTiles(x0,x1,y0,y1,xy){ var z=17, N=Math.pow(2,z), tx=function(lon){ 
     g+='<image href="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+Y+'/'+X+'" x="'+a[0]+'" y="'+a[1]+'" width="'+(b[0]-a[0]+0.6).toFixed(1)+'" height="'+(b[1]-a[1]+0.6).toFixed(1)+'" preserveAspectRatio="none"/>'; }
   return g; }
 function cmPanZoom(sv){ if(!sv) return; var V=sv.getAttribute('viewBox').split(' ').map(Number), W=V[2], H=V[3], vb=V.slice(), P={}, ini=null, mexeu=false, ultTap=0;
-  var por=function(){ sv.setAttribute('viewBox',vb.map(function(x){ return x.toFixed(2); }).join(' ')); };
+  var por=function(){ sv.setAttribute('viewBox',vb.map(function(x){ return x.toFixed(2); }).join(' ')); sv.style.touchAction=(vb[2]<W-0.5)?'none':'pan-y'; };
   var lim=function(){ vb[2]=Math.min(W,Math.max(W/10,vb[2])); vb[3]=vb[2]*H/W; vb[0]=Math.min(W-vb[2],Math.max(0,vb[0])); vb[1]=Math.min(H-vb[3],Math.max(0,vb[1])); por(); };
   var pt=function(cx,cy){ var r=sv.getBoundingClientRect(); return [vb[0]+(cx-r.left)/r.width*vb[2], vb[1]+(cy-r.top)/r.height*vb[3]]; };
   var escala=function(f,cx,cy){ var q=pt(cx,cy); vb[2]/=f; vb[3]/=f; var r=sv.getBoundingClientRect(); vb[0]=q[0]-(cx-r.left)/r.width*vb[2]; vb[1]=q[1]-(cy-r.top)/r.height*vb[3]; lim(); };
-  sv.style.touchAction='none';
+  sv.style.touchAction='pan-y';
   sv.addEventListener('wheel',function(e){ e.preventDefault(); escala(e.deltaY<0?1.25:0.8,e.clientX,e.clientY); },{passive:false});
   sv.addEventListener('pointerdown',function(e){ P[e.pointerId]=[e.clientX,e.clientY]; mexeu=false; ini={vb:vb.slice(),P:JSON.parse(JSON.stringify(P))}; });
   sv.addEventListener('pointermove',function(e){ if(!P[e.pointerId]) return; P[e.pointerId]=[e.clientX,e.clientY]; var k=Object.keys(P), r=sv.getBoundingClientRect();
@@ -545,7 +547,7 @@ function verCaminho(id,dia){
       +'<button class="pill '+(RES?'ok':'ne')+'" onclick="verCaminho(\''+id+'\',\'__res\')">Todos os dias</button></div>';
     var fnv='verCaminho(\''+id+'\',\''+(dia||'')+'\')', corT=CM_SAT?(RES?'#b6f36b':'#ffd23f'):(RES?'#3B6D11':'#1d4f91');
     var leg=function(c,t,tr){ return '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:10px"><i style="display:inline-block;width:16px;height:'+(tr?'0':'9px')+';'+(tr?'border-top:3px dashed '+c:'background:'+c+';border-radius:2px')+'"></i>'+t+'</span>'; };
-    b.innerHTML=chips+cmZoomChips(fnv)+'<div style="position:relative"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;background:#f3f6f2;border-radius:12px;overflow:hidden;display:block">'+g+'</svg>'
+    b.innerHTML=chips+cmZoomChips(fnv)+'<div style="position:relative;background:#f3f6f2;border-radius:12px;overflow:hidden"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-height:58vh;display:block;margin:0 auto">'+g+'</svg>'
       +'<button onclick="cmSat('+(!CM_SAT)+');'+fnv+'" style="position:absolute;top:8px;right:8px;border:0;border-radius:10px;padding:7px 10px;font:700 12px Inter,Arial;background:rgba(255,255,255,.92);color:#1f4d2a;box-shadow:0 1px 4px rgba(0,0,0,.25)">'+(CM_SAT?'Desenho':'Satélite')+'</button></div>'
       +'<div class="sub" style="margin-top:6px;line-height:1.7">'+leg(corT,RES?'trator (todos os dias, dentro dos pastos)':'trator no dia')+leg('rgba(255,152,0,.6)','área a roçar '+f1(cmHaTot())+' ha')+leg('#4fc3f7','seu contorno a cavalo',1)+'</div>'
       +'<div class="sub">Dois dedos pra ampliar · arraste pra mover · dois toques volta</div>'
