@@ -421,19 +421,18 @@ function cmResumo(id,SG){ var sv=D.servicos.filter(function(x){ return x.ID===id
   var dentro=function(q){ return PZ.some(function(z){ var c=z.c, ins=false; for(var i=0,j=c.length-1;i<c.length;j=i++){ if(((c[i][1]>q[1])!==(c[j][1]>q[1]))&&(q[0]<(c[j][0]-c[i][0])*(q[1]-c[i][1])/((c[j][1]-c[i][1])||1e-12)+c[i][0])) ins=!ins; } return ins; }); };
   var NV=[]; SG.forEach(function(g){ var cur=null; g.p.forEach(function(q){ if(dentro(q)){ if(!cur){ cur={ d:'__res', p:[] }; NV.push(cur); } cur.p.push(q); } else cur=null; }); });
   return NV.filter(function(g){ return g.p.length>1; }); }
-function svgResumo(SGv,W){ var T=[]; CANAA_MAPA.forEach(function(g){ g.c.forEach(function(q){ T.push(q); }); });
-  var x0=Math.min.apply(null,T.map(function(q){return q[0];})), x1=Math.max.apply(null,T.map(function(q){return q[0];})), y0=Math.min.apply(null,T.map(function(q){return q[1];})), y1=Math.max.apply(null,T.map(function(q){return q[1];}));
+function svgResumo(SGv,W){ var PP=[]; SGv.forEach(function(g){ PP=PP.concat(g.p); }); var BX=cmCaixa(PP), x0=BX.x0, x1=BX.x1, y0=BX.y0, y1=BX.y1;
   var k=Math.cos((y0+y1)/2*Math.PI/180), sc=(W-24)/((x1-x0)*k||1e-6), H=Math.round((y1-y0)*sc+24), xy=function(q){ return (12+(q[0]-x0)*k*sc).toFixed(1)+','+(H-12-(q[1]-y0)*sc).toFixed(1); }, g='', cor={f:'#e3ecd9',x:'#7a9a6e',p:'#b9d8a3'};
   CANAA_MAPA.forEach(function(z){ g+='<polygon points="'+z.c.map(xy).join(' ')+'" fill="'+(z.n==='Praça'?'#f2c46b':(cor[z.t]||'#b9d8a3'))+'" stroke="#fff" stroke-width="1.2"/>'; });
   CANAA_MAPA.forEach(function(z){ if(!/^Pasto/.test(z.n)) return; var cx=0,cy=0; z.c.forEach(function(q){ var a=xy(q).split(','); cx+=+a[0]; cy+=+a[1]; }); g+='<text x="'+(cx/z.c.length).toFixed(0)+'" y="'+(cy/z.c.length).toFixed(0)+'" font-size="11" font-weight="800" fill="#1f4d2a" text-anchor="middle">'+esc(z.n)+'</text>'; });
   SGv.forEach(function(sg){ g+='<polyline points="'+sg.p.map(xy).join(' ')+'" fill="none" stroke="#3B6D11" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".7"/>'; });
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="height:100mm;width:auto;max-width:100%;display:block;margin:0 auto;background:#f3f6f2;border-radius:3mm">'+g+'</svg>'; }
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="max-height:110mm;width:auto;max-width:100%;height:auto;display:block;margin:0 auto;background:#f3f6f2;border-radius:3mm">'+g+'</svg>'; }
 function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), P=pastosDe(id), t=totServ(id);
   var monta=function(mapa){
     var tab=L.map(function(g){ return '<tr><td>'+dBR(g.d).substring(0,5)+'</td><td>'+esc(g.ops)+'</td><td>'+(g.ini||'?')+' às '+(g.fim||'…')+'</td><td>'+hmin(g.min)+'</td><td>'+f1(g.km)+'</td><td>'+esc(g.pastos)+'</td></tr>'; }).join('');
     var corpo='<div class="kp"><div><b>'+t.dias+'</b><span>Dias trabalhados</span></div><div><b>'+hmin(t.min)+'</b><span>Trabalhando (GPS)</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div><div><b>'+rs0(t.valor)+'</b><span>'+(t.horim?'Valor pelo horímetro':'Valor estimado')+'</span></div></div>'
       +'<div class="nt">'+esc(s.Trator||'')+' · '+rs0(s.Valor_Hora)+'/h'+(n(s.Area_ha)?' · '+f1(s.Area_ha)+' ha':'')+(t.horim?' · horímetro '+f1(s.Horimetro_Inicial)+' → '+f1(s.Horimetro_Final)+' ('+f1(s.Horas)+' h)':' · ainda aberto: o valor certo sai do horímetro')+'</div>'
-      +(mapa?'<div class="g">Onde o serviço foi feito</div><div class="mapw">'+mapa+'</div>':'')
+      +(mapa?'<div class="g">Onde o serviço foi feito'+(CM_ZOOM?' · '+(CM_ZOOM==='__trab'?'onde trabalhou':esc(CM_ZOOM)):'')+'</div><div class="mapw">'+mapa+'</div>':'')
       +'<div class="g">Dia a dia</div><div class="tbw"><table class="tb"><tr><th>Dia</th><th>Operador</th><th>Horário</th><th>Trabalhando</th><th>Km</th><th>Pastos</th></tr>'+(tab||'<tr><td colspan="6">Nada ainda.</td></tr>')
       +(L.length>1?'<tr class="tot"><td>Total</td><td></td><td></td><td>'+hmin(t.min)+'</td><td>'+f1(t.km)+'</td><td></td></tr>':'')+'</table></div>'
       +(P.length?'<div class="g">Tempo em cada pasto</div>'+P.map(function(p){ var mx=P[0].min||1; return '<div class="r"><span>'+esc(p.n)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(p.min/mx*100))+'%"></i></div><b>'+p.txt+'</b></div>'; }).join(''):'');
@@ -444,6 +443,14 @@ function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||
   toast('Montando o PDF…'); api('ver_rota',{id:id},function(r){ var SG=r&&r.ok?cmSegs(r.coords):[], R=cmResumo(id,SG); monta(R.length?svgResumo(R,340):''); }); }
 function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
 /* v1.7: o caminho vem separado por dia ("#2026-12-22" marca o começo de cada trecho); cada dia tem uma cor e dá pra ver um dia só */
+/* v1.11: ampliar no pasto escolhido (no mapa e no PDF) */
+var CM_ZOOM='';
+function cmCaixa(P){ var z=CM_ZOOM&&CANAA_MAPA.filter(function(q){ return q.n===CM_ZOOM; })[0], T=[];
+  if(CM_ZOOM==='__trab'&&P.length>1){ T=P.slice(); z=true; } else if(z){ T=z.c.slice(); } else { T=P.slice(); CANAA_MAPA.forEach(function(g){ g.c.forEach(function(q){ T.push(q); }); }); }
+  var x0=Math.min.apply(null,T.map(function(q){return q[0];})), x1=Math.max.apply(null,T.map(function(q){return q[0];})), y0=Math.min.apply(null,T.map(function(q){return q[1];})), y1=Math.max.apply(null,T.map(function(q){return q[1];}));
+  if(z){ var mx=(x1-x0)*0.06, my=(y1-y0)*0.06; x0-=mx; x1+=mx; y0-=my; y1+=my; } return {x0:x0,x1:x1,y0:y0,y1:y1}; }
+function cmZoomChips(fn){ var L=CANAA_MAPA.filter(function(z){ return /^Pasto/.test(z.n||''); }).map(function(z){ return z.n; }).sort();
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px">'+['','__trab'].concat(L).map(function(n){ return '<button class="pill '+(CM_ZOOM===n?'ok':'ne')+'" onclick="CM_ZOOM=\''+n+'\';'+fn+'">'+(n===''?'Fazenda toda':(n==='__trab'?'Onde trabalhou':n))+'</button>'; }).join('')+'</div>'; }
 var CM_CORES=['#1d4f91','#00897b','#7b4fa0','#8d6e63','#3949ab','#9e9d24','#5d4037','#0277bd'], CM_ULT=null;
 function cmSegs(coords){ var S=[], cur=null; String(coords||'').split(';').forEach(function(x){ x=x.trim(); if(!x) return;
     if(x.charAt(0)==='#'){ cur={ d:x.slice(1), p:[] }; S.push(cur); return; }
@@ -469,13 +476,12 @@ function verCaminho(id,dia){
     // v1.4: paradas = lon,lat,minutos,hora
     var PR=String(r.paradas||'').split(';').filter(Boolean).map(function(x){ var q=x.split(','); return {lon:parseFloat(q[0]),lat:parseFloat(q[1]),min:parseInt(q[2],10)||0,h:q[3]||''}; }).filter(function(q){ return !isNaN(q.lon)&&!isNaN(q.lat); });
     // o desenho cobre a fazenda inteira e o caminho
-    var T=P.slice(); CANAA_MAPA.forEach(function(g){ g.c.forEach(function(q){ T.push(q); }); });
-    var x0=Math.min.apply(null,T.map(function(q){return q[0];})), x1=Math.max.apply(null,T.map(function(q){return q[0];})), y0=Math.min.apply(null,T.map(function(q){return q[1];})), y1=Math.max.apply(null,T.map(function(q){return q[1];}));
+    var BX=cmCaixa(P), x0=BX.x0, x1=BX.x1, y0=BX.y0, y1=BX.y1;
     var k=Math.cos((y0+y1)/2*Math.PI/180), w=(x1-x0)*k||1e-6, h=(y1-y0)||1e-6, W=340, sc=(W-24)/w, H=Math.round(h*sc+24);
     function xy(q){ return (12+(q[0]-x0)*k*sc).toFixed(1)+','+(H-12-(q[1]-y0)*sc).toFixed(1); }
     var cor={f:'#e3ecd9',x:'#7a9a6e',p:'#b9d8a3'}, g='';
     CANAA_MAPA.forEach(function(z){ var fill=z.n==='Praça'?'#f2c46b':(cor[z.t]||'#b9d8a3');
-      g+='<polygon points="'+z.c.map(xy).join(' ')+'" fill="'+fill+'" stroke="#fff" stroke-width="1.2" opacity="'+(z.t==='x'?'.75':'1')+'"/>'; });
+      g+='<polygon points="'+z.c.map(xy).join(' ')+'" fill="'+fill+'" stroke="#fff" stroke-width="1.2" opacity="'+(z.t==='x'?'.75':'1')+'"'+(/^Pasto/.test(z.n||'')?' style="cursor:pointer" onclick="CM_ZOOM=(CM_ZOOM===\''+z.n+'\'?\'\':\''+z.n+'\');verCaminho(\''+id+'\',\''+(dia||'')+'\')"':'')+'/>'; });
     CANAA_MAPA.forEach(function(z){ if(!/^Pasto/.test(z.n)) return; var cx=0,cy=0; z.c.forEach(function(q){ var a=xy(q).split(','); cx+=+a[0]; cy+=+a[1]; }); cx/=z.c.length; cy/=z.c.length;
       g+='<text x="'+cx.toFixed(0)+'" y="'+cy.toFixed(0)+'" font-size="11" font-weight="800" fill="#1f4d2a" text-anchor="middle">'+esc(z.n)+'</text>'; });
     SGv.forEach(function(sg){ var pts=sg.p.map(xy), c=RES?'#3B6D11':corDe(sg.d);
@@ -490,7 +496,8 @@ function verCaminho(id,dia){
     var chips='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px">'
       +DIAS.map(function(d){ var t=kmDia(d); return '<button class="pill '+(dia===d?'ok':'ne')+'" onclick="verCaminho(\''+id+'\',\''+d+'\')">'+dBRc(d)+(t.min?' · '+f1(t.km)+' km':'')+'</button>'; }).join('')
       +'<button class="pill '+(RES?'ok':'ne')+'" onclick="verCaminho(\''+id+'\',\'__res\')">Resumo do serviço</button></div>';
-    b.innerHTML=chips+'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;background:#f3f6f2;border-radius:12px">'+g+'</svg>'
+    b.innerHTML=chips+cmZoomChips('verCaminho(\''+id+'\',\''+(dia||'')+'\')')+'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;background:#f3f6f2;border-radius:12px;overflow:hidden">'+g+'</svg>'
+      +'<button class="btn" style="width:100%;margin:8px 0 0" onclick="pdfServico(\''+id+'\')">PDF do serviço'+(CM_ZOOM?' · '+(CM_ZOOM==='__trab'?'onde trabalhou':esc(CM_ZOOM)):'')+'</button>'
       +'<div class="sub" style="margin:6px 0 10px">'+(RES?'Verde = onde o serviço foi feito (todos os dias, só dentro dos pastos do serviço)':'Caminho do dia · bolinha = onde começou')+'</div>'
       +(RES?'<div class="row"><span>Dias trabalhados</span><b>'+DIAS.length+'</b></div>':(dia?(function(){ var t=kmDia(dia); tot=t.min; kmT=t.km; return '<div class="row"><span>Dia</span><b>'+dBRc(dia)+'</b></div>'; })():''))+'<div class="row"><span>Andou</span><b>'+f1(kmT)+' km</b></div><div class="row"><span>Tempo total</span><b>'+hm(tot)+'</b></div>'
       +'<div class="row"><span>Tempo parado</span><b>'+hm(parado)+'</b></div><div class="row"><span>Tempo andando</span><b>'+hm(Math.max(0,tot-parado))+'</b></div>'
