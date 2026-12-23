@@ -454,24 +454,27 @@ function svgResumo(SGv,W,dia){ var PP=[]; SGv.forEach(function(g){ PP=PP.concat(
   SGv.forEach(function(sg){ g+=dia?'<polyline points="'+sg.p.map(xy).join(' ')+'" fill="none" stroke="'+(CM_SAT?'#ffd23f':'#1d4f91')+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
     :'<polyline points="'+sg.p.map(xy).join(' ')+'" fill="none" stroke="'+(CM_SAT?'#b6f36b':'#3B6D11')+'" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity="'+(CM_SAT?'.85':'.7')+'"/>'; });
   g+=cmRotulos(xy);
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="max-height:105mm;width:100%;height:auto;display:block;margin:0 auto;background:#f3f6f2;border-radius:3mm">'+g+'</svg>'; }
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="max-height:86mm;width:100%;height:auto;display:block;margin:0 auto;background:#f3f6f2;border-radius:3mm">'+g+'</svg>'; }
 function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), P=pastosDe(id), t=totServ(id);
+  /* v1.18: PDF de um dia = números só daquele dia (igual ao mapa); "Todos os dias" = serviço inteiro */
+  var temDia=CM_VIEW.id===id&&CM_VIEW.dia!=='__res'&&!!rotaDe(id), vDia=temDia?(CM_VIEW.dia||''):null;
+  if(temDia){ var G=L.filter(function(g){ return g.d===vDia; })[0]; L=G?[G]:[]; t={ dias:L.length, min:G?G.min:0, km:G?G.km:0, horim:false, valor:0 };
+    P=G?Object.keys(G.pz).sort(function(a,b){ return G.pz[b]-G.pz[a]; }).map(function(k){ return { n:k, min:G.pz[k], txt:hmin(G.pz[k]) }; }):[]; }
+  var mapaTit=(temDia?'Caminho do dia '+(vDia?dBR(vDia).substring(0,5):'(sem data)'):'Onde o serviço foi feito · todos os dias')+(CM_ZOOM==='__serv'?' · área do serviço':'');
   var monta=function(mapa){
     var tab=L.map(function(g){ return '<tr><td>'+dBR(g.d).substring(0,5)+'</td><td>'+esc(g.ops)+'</td><td>'+(g.ini||'?')+' às '+(g.fim||'…')+'</td><td>'+hmin(g.min)+'</td><td>'+f1(g.km)+'</td><td>'+esc(g.pastos)+'</td></tr>'; }).join('');
-    var corpo='<div class="kp"><div><b>'+t.dias+'</b><span>Dias trabalhados</span></div><div><b>'+hmin(t.min)+'</b><span>Com o app ligado</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div>'+(t.horim?'<div><b>'+f1(s.Horas)+' h · '+rs0(t.valor)+'</b><span>Horímetro e valor</span></div>':'<div><b>'+f1(s.Horimetro_Inicial)+'</b><span>Horímetro inicial</span></div>')+'</div>'
+    var corpo='<div class="kp"><div><b>'+(temDia?(vDia?dBR(vDia).substring(0,5):'—'):t.dias)+'</b><span>'+(temDia?'Dia':'Dias trabalhados')+'</span></div><div><b>'+hmin(t.min)+'</b><span>Com o app ligado</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div>'+(t.horim?'<div><b>'+f1(s.Horas)+' h · '+rs0(t.valor)+'</b><span>Horímetro e valor</span></div>':'<div><b>'+f1(s.Horimetro_Inicial)+'</b><span>Horímetro inicial</span></div>')+'</div>'
       +'<div class="nt">'+esc(s.Trator||'')+' · '+rs0(s.Valor_Hora)+'/h'+(n(s.Area_ha)?' · '+f1(s.Area_ha)+' ha':'')+(t.horim?' · horímetro '+f1(s.Horimetro_Inicial)+' → '+f1(s.Horimetro_Final)+' ('+f1(s.Horas)+' h)':' · serviço aberto: tempo do app (COMECEI ao PAREI), não é horímetro; horas e valor saem do horímetro no fechamento')+'</div>'
-      +(mapa?'<div class="g">'+esc(mapaTit)+'</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">'+(vDia?'Azul (desenho) / amarelo (satélite) = caminho do trator no dia':'Verde = trator, todos os dias, dentro dos pastos')+' · laranja = área a roçar ('+f1(cmHaTot())+' ha) · azul tracejado = contorno a cavalo</div>':'')
+      +(mapa?'<div class="g">'+esc(mapaTit)+'</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">'+(temDia?'Azul (desenho) / amarelo (satélite) = caminho do trator no dia':'Verde = trator, todos os dias, dentro dos pastos')+' · laranja = área a roçar ('+f1(cmHaTot())+' ha) · azul tracejado = contorno a cavalo</div>':'')
       +'<div class="g">Dia a dia</div><div class="tbw"><table class="tb"><tr><th>Dia</th><th>Operador</th><th>Horário</th><th>App ligado</th><th>Km</th><th>Pastos</th></tr>'+(tab||'<tr><td colspan="6">Nada ainda.</td></tr>')
       +(L.length>1?'<tr class="tot"><td>Total</td><td></td><td></td><td>'+hmin(t.min)+'</td><td>'+f1(t.km)+'</td><td></td></tr>':'')+'</table></div>'
       +(P.length?'<div class="g">Tempo em cada pasto</div>'+P.map(function(p){ var mx=P[0].min||1; return '<div class="r"><span>'+esc(p.n)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(p.min/mx*100))+'%"></i></div><b>'+p.txt+'</b></div>'; }).join(''):'');
-    var pg='<div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>Máquinas · '+esc(FAZ)+'</span></div><div class="ey">Relatório do serviço</div><div class="tt">'+esc(s.Servico+' · '+s.Area)+'</div><div class="cx">'+corpo+'</div>'
-      +'<div class="rod"><span>'+esc(FAZ)+' · '+dBR(s.Data)+(s.Fechado_Em?' a '+dBR(s.Fechado_Em):' até hoje')+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL</span></div></div>';
+    var pg='<div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>Máquinas · '+esc(FAZ)+'</span></div><div class="ey">'+(temDia?'Relatório do dia '+(vDia?dBR(vDia).substring(0,5):''):'Relatório do serviço')+'</div><div class="tt">'+esc(s.Servico+' · '+s.Area)+'</div><div class="cx">'+corpo+'</div>'
+      +'<div class="rod"><span>'+esc(FAZ)+' · '+(temDia&&vDia?'dia '+dBR(vDia):dBR(s.Data)+(s.Fechado_Em?' a '+dBR(s.Fechado_Em):' até hoje'))+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL</span></div></div>';
     pdfAbrir('Relatório do serviço','<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Serviço · '+esc(s.Area)+' · '+esc(FAZ)+'</title><style>'+pdfCss()+'</style></head><body>'+pg+'</body></html>'); };
   if(!rotaDe(id)){ monta(''); return; }
-  var vDia=(CM_VIEW.id===id&&CM_VIEW.dia!=='__res')?(CM_VIEW.dia===undefined?null:CM_VIEW.dia):null, temDia=CM_VIEW.id===id&&CM_VIEW.dia!=='__res';
-  var mapaTit=(temDia?'Caminho do dia '+(vDia?dBR(vDia).substring(0,5):'(sem data)'):'Onde o serviço foi feito · todos os dias')+(CM_ZOOM==='__serv'?' · área do serviço':'');
   toast('Montando o PDF…'); api('ver_rota',{id:id},function(r){ var SG=r&&r.ok?cmSegs(r.coords):[];
-    var V=temDia?SG.filter(function(g){ return g.d===(vDia||''); }):cmResumo(id,SG); vDia=temDia; monta(V.length?svgDois(V,340,temDia):''); }); }
+    var V=temDia?SG.filter(function(g){ return g.d===(vDia||''); }):cmResumo(id,SG); monta(V.length?svgDois(V,340,temDia):''); }); }
 function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
 /* v1.7: o caminho vem separado por dia ("#2026-12-22" marca o começo de cada trecho); cada dia tem uma cor e dá pra ver um dia só */
 /* v1.11: ampliar no pasto escolhido (no mapa e no PDF) */
