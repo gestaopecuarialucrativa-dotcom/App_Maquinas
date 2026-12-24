@@ -58,7 +58,6 @@ input:focus,select:focus{outline:none;border-color:var(--vm)}
   <button class="fab" onclick="abrirServicoForm()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Abrir serviço</button>
  </div>
  <div class="cards"><div class="kc"><b id="k-hha">–</b><span>h por hectare</span></div><div class="kc"><b id="k-rha">–</b><span>R$ por hectare</span></div><div class="kc"><b id="k-ab" style="color:var(--wa)">0</b><span>em aberto</span></div></div>
- <div id="alerta-trator"></div>
  <div class="sec"><div class="h">Mapa dos serviços <span>toque no pino</span></div><div id="mapa-ini"></div></div>
  <div class="sec"><div class="h">Eficiência por pasto <span>h/ha · menor é melhor</span></div><div id="g-efic"></div></div>
  <div class="sec"><div class="h">Horas por pasto</div><div id="g-anel"></div></div>
@@ -81,6 +80,7 @@ input:focus,select:focus{outline:none;border-color:var(--vm)}
 
 <!-- AJUSTES -->
 <div id="pg-aj" class="pg"><div class="ptit">Ajustes</div>
+ <div class="sec"><div class="h">PIN do sistema</div><div class="two" style="margin-top:8px"><div><button class="btn o" style="width:100%;margin:0" onclick="pinTela('trocar')">Trocar PIN</button></div><div><button class="btn o" style="width:100%;margin:0" onclick="pinSair()">Sair</button></div></div></div>
  <div class="sec"><div class="h">Operadores</div><div class="sub">Cadastre uma vez. O serviço aparece no app dele, com o nome dele no relatório.</div><div id="l-op"></div>
   <input id="op-n" placeholder="Nome do operador" style="margin-top:8px">
   <button class="btn" style="width:100%;margin:10px 0 0" onclick="salvarOp()">Salvar operador</button></div>
@@ -134,21 +134,43 @@ function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clear
 
 function api(acao,data,cb){
   // v1.3: pede sem cookies (evita erro quando o Chrome tem mais de uma conta Google); se falhar, tenta o jeito antigo
-  var url=API+'?acao='+acao+'&data='+encodeURIComponent(JSON.stringify(data||{}))+'&t='+Date.now();
-  if(window.fetch){ fetch(url,{credentials:'omit'}).then(function(r){return r.json();}).then(function(r){cb(r||{ok:false,erro:'sem resposta'});}).catch(function(){ apiJsonp(acao,data,cb); }); }
-  else apiJsonp(acao,data,cb);
+  // v1.20: com o PIN, manda por POST com a chave deste aparelho (nada de PIN no endereço)
+  var pronto=function(r){ r=r||{ok:false,erro:'sem resposta'}; if(r.pin){ pinTela('entrar'); if(acao==='carregar') return; } cb(r); };
+  if(window.fetch){ fetch(API,{method:'POST',credentials:'omit',body:JSON.stringify({acao:acao,data:data||{},s:chave()})}).then(function(r){return r.json();}).then(pronto).catch(function(){ apiJsonp(acao,data,pronto); }); }
+  else apiJsonp(acao,data,pronto);
 }
+/* ── PIN do consultor ── */
+function chave(){ try{ return localStorage.getItem('gpl_canaa_s')||''; }catch(e){ return window._chv||''; } }
+function chaveS(v){ window._chv=v; try{ if(v) localStorage.setItem('gpl_canaa_s',v); else localStorage.removeItem('gpl_canaa_s'); }catch(e){} }
+function pinTela(m){ var o=$('pin-ov'); if(o&&o.getAttribute('data-m')===m) return; if(o) o.remove(); fecharMdl();
+  var c=function(id,l){ return '<label style="text-align:left">'+l+'</label><input id="'+id+'" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center" onkeydown="if(event.key===\'Enter\')pinOk()">'; };
+  o=document.createElement('div'); o.id='pin-ov'; o.setAttribute('data-m',m);
+  o.style.cssText='position:fixed;inset:0;z-index:9998;background:linear-gradient(140deg,var(--vd),var(--vm));display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto';
+  o.innerHTML='<div style="background:#fff;border-radius:20px;padding:22px 18px;width:100%;max-width:360px;text-align:center"><img src="'+LOGO_GPL+'" style="height:38px;margin-bottom:12px"><h3 style="margin:0 0 4px">'+(m==='entrar'?'Digite seu PIN':(m==='criar'?'Crie seu PIN':'Trocar o PIN'))+'</h3>'
+    +'<div class="sub" style="margin-bottom:10px">'+(m==='entrar'?'Neste aparelho é só uma vez.':(m==='criar'?'São 6 números. Só quem tem o PIN abre este sistema. O app do tratorista não muda.':'Os outros aparelhos vão pedir o PIN novo.'))+'</div>'
+    +(m==='trocar'?c('pin-a','PIN de agora'):'')+c('pin-1',m==='entrar'?'PIN':'PIN novo')+(m!=='entrar'?c('pin-2','Repita o PIN novo'):'')
+    +'<div id="pin-m" style="min-height:20px;margin:8px 0 2px;font-size:13px;font-weight:700;color:#8a5a00"></div><button class="btn" id="pin-b" style="width:100%;margin:4px 0 0" onclick="pinOk()">'+(m==='entrar'?'Entrar':'Salvar PIN')+'</button>'
+    +(m==='trocar'?'<button class="btn o" style="width:100%;margin:8px 0 0" onclick="$(\'pin-ov\').remove()">Cancelar</button>':'')+'</div>';
+  document.body.appendChild(o); }
+function pinOk(){ var o=$('pin-ov'), m=o.getAttribute('data-m'), a=$('pin-1').value.trim(), b=$('pin-b'), av=function(t){ $('pin-m').textContent=t; };
+  if(b.disabled) return; if(!/^\d{6}$/.test(a)){ av('O PIN tem 6 números.'); return; } if(m!=='entrar'&&a!==$('pin-2').value.trim()){ av('Os dois não estão iguais.'); return; }
+  b.disabled=true; av('Conferindo…');
+  fetch(API,{method:'POST',credentials:'omit',body:JSON.stringify({acao:m==='entrar'?'pin_entrar':'pin_criar',data:{pin:a,antigo:m==='trocar'?$('pin-a').value.trim():''}})}).then(function(r){ return r.json(); })
+    .then(function(r){ b.disabled=false; if(!r.ok){ av(r.erro||'Não deu certo.'); $('pin-1').value=''; return; } chaveS(r.s); o.remove(); if(m!=='entrar') toast('PIN salvo'); carregar(); })
+    .catch(function(){ b.disabled=false; av('Sem internet. Tente de novo.'); }); }
+function pinSair(){ if(!confirm('Sair? Neste aparelho vai pedir o PIN de novo.')) return; chaveS(''); location.reload(); }
 function apiJsonp(acao,data,cb){
   var nm='_cb'+Date.now()+Math.floor(Math.random()*999), s=document.createElement('script'), feito=false;
   window[nm]=function(r){feito=true;delete window[nm];s.remove();cb(r||{ok:false,erro:'sem resposta'});};
   s.onerror=function(){if(feito)return;delete window[nm];s.remove();cb({ok:false,erro:'sem conexão com a planilha'});};
-  s.src=API+'?acao='+acao+'&data='+encodeURIComponent(JSON.stringify(data||{}))+'&callback='+nm+'&t='+Date.now();
+  s.src=API+'?acao='+acao+'&data='+encodeURIComponent(JSON.stringify(data||{}))+'&s='+encodeURIComponent(chave())+'&callback='+nm+'&t='+Date.now();
   document.body.appendChild(s);
 }
 function carregar(){
   api('carregar',{},function(r){
     if(!r.ok){ $('off').style.display='block'; $('off').textContent='Sem conexão com a planilha: '+(r.erro||'')+'. Nenhum dado de exemplo é mostrado.'; return; }
     $('off').style.display='none';
+    if(r.tem_pin===false) pinTela('criar');
     D.operadores=r.operadores||[]; D.rotas=r.rotas||[]; D.dias=r.dias||[]; D.tratores=r.tratores||[]; D.servicos=r.servicos||[]; D.despesas=r.despesas||[];
     var cfg=r.config||{}; FAZ=cfg.Fazenda||'Fazenda'; MAPA_IMG=cfg.Mapa_URL||'';
     AREAS=(r.piquetes||[]).filter(function(q){return q.ID;}).map(function(q){ return {id:String(q.ID),l:String(q.Nome||q.ID),ha:n(q.Area_ha),x:(q.X===''?null:n(q.X)),y:(q.Y===''?null:n(q.Y))}; });
@@ -185,7 +207,7 @@ function render(){
   $('k-hha').textContent=HA?f2(H/HA):'–'; $('k-rha').textContent=HA?rs0(C/HA):'–';
   $('k-ab').textContent=D.servicos.filter(function(s){return s.Status==='aberto';}).length;
   $('mapa-ini').innerHTML=mapaHTML(P,true);
-  gEfic(P); gAnel(P,H); rServ(); rPag(); rAj(); alertaTrator(); agora();
+  gEfic(P); gAnel(P,H); rServ(); rPag(); rAj(); agora();
 }
 /* v1.15: a tela inicial abre no que está acontecendo agora — cada serviço aberto com o mapa do dia; tocou, abre o serviço */
 var AG_CACHE={};
@@ -194,11 +216,11 @@ function agora(){ var b=$('agora'); if(!b) return; var hj=hoje(), L=D.servicos.f
   b.innerHTML='<div style="background:linear-gradient(140deg,var(--vd),var(--vm));padding:16px 14px 10px;color:#fff"><small style="color:#b9dcbf;font-size:11px;letter-spacing:.6px;font-weight:700">'+esc(String(FAZ).toUpperCase())+' · AGORA</small><div style="font-size:19px;font-weight:800;margin-top:2px">Serviço'+(L.length>1?'s':'')+' em andamento</div></div>'
     +L.map(function(s){ var ev=diasDe(s.ID).filter(function(x){ return String(x.Quando).substring(0,10)===hj&&x.Tipo!=='aviso'; }), ult=ev[ev.length-1], mi=0, km=0;
       ev.forEach(function(x){ if(x.Tipo==='parada'){ mi+=n(x.Min); km+=n(x.Km); } });
-      var st=!ev.length?['#8a978d','ainda não começou hoje']:(ult.Tipo==='inicio'?(new Date().getHours()>=18?['#b07a00','COMECEI das '+String(ult.Quando).substring(11,16)+' sem PAREI']:['#2E7D32','trabalhando desde '+String(ult.Quando).substring(11,16)]):['#b07a00','parou às '+String(ult.Quando).substring(11,16)]);
-      var t=totServ(s.ID);
+      var st=!ev.length?['#8a978d','sem notícia hoje']:(ult.Tipo==='inicio'?(new Date().getHours()>=18?['#b07a00','COMECEI das '+String(ult.Quando).substring(11,16)+' sem PAREI']:['#2E7D32','trabalhando desde '+String(ult.Quando).substring(11,16)]):['#b07a00','parou às '+String(ult.Quando).substring(11,16)]);
+      var t=totServ(s.ID), nt=quandoTxt(diasDe(s.ID).reduce(function(a,x){ var r=String(x.Recebido_Em||''); return r>a?r:a; },'')); if(nt.length===10) nt=dBR(nt).substring(0,5);
       return '<div class="sec" style="margin:10px 14px;cursor:pointer" onclick="'+(rotaDe(s.ID)?'verCaminho':'verDiario')+'(\''+s.ID+'\')">'
         +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="font-size:15px">'+esc(s.Servico)+' · '+esc(s.Area)+'</b><div class="sub">'+esc(s.Operador||'sem operador')+' · '+esc(s.Trator||'')+'</div></div>'
-        +'<span style="white-space:nowrap;font-size:11.5px;font-weight:700;color:'+st[0]+'"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+st[0]+';margin-right:5px"></i>'+st[1]+'</span></div>'
+        +'<span style="white-space:nowrap;font-size:11.5px;font-weight:700;color:'+st[0]+'"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+st[0]+';margin-right:5px"></i>'+st[1]+'</span></div>'+(nt?'<div class="sub" style="margin-top:4px">Última notícia do celular: '+nt+'</div>':'')
         +'<div id="agm-'+s.ID+'" style="margin:10px 0 8px;background:#f3f6f2;border-radius:12px;min-height:60px;display:flex;align-items:center;justify-content:center" class="sub">'+(rotaDe(s.ID)?'carregando o mapa…':'o caminho aparece aqui quando o trator mandar')+'</div>'
         +'<div style="display:flex;gap:6px"><div style="flex:1;background:#f3f6f2;border-radius:10px;padding:8px 10px"><b style="display:block;font-size:15px">'+(mi?hmin(mi)+' · '+f1(km)+' km':'—')+'</b><span class="sub">hoje, com o app ligado</span></div>'
         +'<div style="flex:1;background:#f3f6f2;border-radius:10px;padding:8px 10px"><b style="display:block;font-size:15px">'+t.dias+' dia'+(t.dias===1?'':'s')+(t.horim?' · '+rs0(t.valor):'')+'</b><span class="sub">'+(t.horim?'no serviço (horímetro)':'de serviço')+'</span></div></div>'
@@ -209,15 +231,6 @@ function agora(){ var b=$('agora'); if(!b) return; var hj=hoje(), L=D.servicos.f
       el.className=''; el.style.display='block'; el.innerHTML=svg.replace('max-height:105mm','max-height:230px')+'<div class="sub" style="text-align:center;padding:4px 0">'+(d===hj?'caminho de hoje':(d?'último dia: '+dBR(d).substring(0,5):'último caminho'))+'</div>'; };
     if(AG_CACHE[s.ID]&&AG_CACHE[s.ID].k===k) box(AG_CACHE[s.ID].r); else api('ver_rota',{id:s.ID},function(r){ AG_CACHE[s.ID]={k:k,r:r}; box(r); }); });
 }
-/* v1.10: tarja quando o tratorista não ligou o app (serviço aberto, seg a sáb: até 8h sem começar, ou depois das 12h30 sem voltar) */
-function alertaTrator(){ var b=$('alerta-trator'); if(!b) return; var d=new Date(), hj=hoje(), m=d.getHours()*60+d.getMinutes(), L=[];
-  if(d.getDay()!==0&&m>=480&&m<1080) D.servicos.filter(function(s){ return s.Status==='aberto'&&s.Operador&&String(s.Data).substring(0,10)<=hj; }).forEach(function(s){
-    var ev=diasDe(s.ID).filter(function(x){ return String(x.Quando).substring(0,10)===hj&&(x.Tipo==='inicio'||x.Tipo==='parada'||x.Tipo==='fim'); });
-    var ult=ev[ev.length-1], trab=ult&&ult.Tipo==='inicio', tarde=ev.some(function(x){ return x.Tipo==='inicio'&&String(x.Quando).substring(11,16)>='12:00'; });
-    if(trab) return;
-    if(!ev.length) L.push(esc(String(s.Operador).split(' ')[0])+' ainda não ligou o app hoje <span style="font-weight:400">('+esc(s.Area)+')</span>');
-    else if(m>=780&&!tarde) L.push(esc(String(s.Operador).split(' ')[0])+' não ligou o app depois do almoço <span style="font-weight:400">(parou às '+String(ult.Quando).substring(11,16)+')</span>'); });
-  b.innerHTML=L.map(function(t){ return '<div style="margin:10px 14px 0;background:#FFF3CD;color:#6b4e00;border-radius:12px;padding:11px 13px;font-size:13.5px;font-weight:700;line-height:1.35">'+t+'</div>'; }).join(''); }
 
 // ── mapa com pino de trator ──
 function mapaHTML(P,peq){
