@@ -194,7 +194,7 @@ function agora(){ var b=$('agora'); if(!b) return; var hj=hoje(), L=D.servicos.f
   b.innerHTML='<div style="background:linear-gradient(140deg,var(--vd),var(--vm));padding:16px 14px 10px;color:#fff"><small style="color:#b9dcbf;font-size:11px;letter-spacing:.6px;font-weight:700">'+esc(String(FAZ).toUpperCase())+' · AGORA</small><div style="font-size:19px;font-weight:800;margin-top:2px">Serviço'+(L.length>1?'s':'')+' em andamento</div></div>'
     +L.map(function(s){ var ev=diasDe(s.ID).filter(function(x){ return String(x.Quando).substring(0,10)===hj&&x.Tipo!=='aviso'; }), ult=ev[ev.length-1], mi=0, km=0;
       ev.forEach(function(x){ if(x.Tipo==='parada'){ mi+=n(x.Min); km+=n(x.Km); } });
-      var st=!ev.length?['#8a978d','ainda não começou hoje']:(ult.Tipo==='inicio'?['#2E7D32','trabalhando desde '+String(ult.Quando).substring(11,16)]:['#b07a00','parou às '+String(ult.Quando).substring(11,16)]);
+      var st=!ev.length?['#8a978d','ainda não começou hoje']:(ult.Tipo==='inicio'?(new Date().getHours()>=18?['#b07a00','COMECEI das '+String(ult.Quando).substring(11,16)+' sem PAREI']:['#2E7D32','trabalhando desde '+String(ult.Quando).substring(11,16)]):['#b07a00','parou às '+String(ult.Quando).substring(11,16)]);
       var t=totServ(s.ID);
       return '<div class="sec" style="margin:10px 14px;cursor:pointer" onclick="'+(rotaDe(s.ID)?'verCaminho':'verDiario')+'(\''+s.ID+'\')">'
         +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="font-size:15px">'+esc(s.Servico)+' · '+esc(s.Area)+'</b><div class="sub">'+esc(s.Operador||'sem operador')+' · '+esc(s.Trator||'')+'</div></div>'
