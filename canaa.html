@@ -200,10 +200,10 @@ function render(){
   $('per').innerHTML=['mes','ano','tudo'].map(function(p){return '<button class="'+(PER===p?'on':'')+'" onclick="PER=\''+p+'\';render()">'+{mes:'Mês',ano:'Ano',tudo:'Tudo'}[p]+'</button>';}).join('');
   var L=fechados(), H=0,C=0,HA=0; L.forEach(function(s){H+=n(s.Horas);C+=n(s.Custo);});
   var P=porPasto(L); P.forEach(function(x){HA+=x.ha;});
-  var vh=D.tratores[0]?n(D.tratores[0].Valor_Hora):0;
+  var VH=L.map(function(s){return n(s.Valor_Hora);}).filter(Boolean), v0=Math.min.apply(null,VH), v1=Math.max.apply(null,VH), vh=VH.length?(v0===v1?rs0(v0):rs0(v0)+' a '+rs0(v1)):'';   /* valor/hora dos serviços do período, não do 1º trator */
   $('t-per').textContent=String(FAZ).toUpperCase()+' · '+per[PER];
   $('t-custo').textContent=rs0(C);
-  $('t-chips').innerHTML='<span class="chip">'+f1(H)+' h</span><span class="chip">'+f2(HA)+' ha</span>'+(vh?'<span class="chip">'+rs0(vh)+'/h</span>':'');
+  $('t-chips').innerHTML='<span class="chip">'+f1(H)+' h</span><span class="chip">'+f2(HA)+' ha</span>'+(vh?'<span class="chip">'+vh+'/h</span>':'');
   $('k-hha').textContent=HA?f2(H/HA):'–'; $('k-rha').textContent=HA?rs0(C/HA):'–';
   $('k-ab').textContent=D.servicos.filter(function(s){return s.Status==='aberto';}).length;
   $('mapa-ini').innerHTML=mapaHTML(P,true);
@@ -281,7 +281,7 @@ function gAnel(P,H){
 function linhaServ(s){
   var ab=s.Status==='aberto';
   return '<div class="row" style="flex-wrap:wrap"><div style="min-width:0;flex:1 1 230px"><b>'+esc(s.Area)+'</b> · '+esc(s.Servico)+'<div class="sub">'+dBR(s.Data)+' · '+esc(s.Trator)
-   +(s.Operador?' · '+esc(s.Operador):'')+(ab?(n(s.Horimetro_Inicial)?' · início '+f1(s.Horimetro_Inicial):' · horímetro vem do app'):' · '+f1(s.Horas)+' h · '+rs0(s.Custo))+'</div></div>'
+   +(s.Operador?' · '+esc(s.Operador):'')+(ab?(n(s.Horimetro_Inicial)?' · início '+f1(s.Horimetro_Inicial):' · falta o horímetro inicial'):' · '+f1(s.Horas)+' h · '+rs0(s.Custo))+'</div></div>'
    +'<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">'+(ab?'<button class="pill wa" onclick="enviarLink(\''+s.ID+'\')">enviar link</button>':(s.Origem==='historico'?'<span class="pill ne">relatório</span>':'<span class="pill ok">fechado</span>'))
    +(rotaDe(s.ID)?'<button class="pill ok" onclick="verCaminho(\''+s.ID+'\')">caminho '+f1(rotaDe(s.ID).Km)+' km</button>':'')+(diasDe(s.ID).length?'<button class="pill ok" onclick="verDiario(\''+s.ID+'\')">relatório</button>':'')+'<button class="pill ne" onclick="editarServ(\''+s.ID+'\')">editar</button></div></div>';
 }
@@ -309,7 +309,7 @@ function abrirServicoForm(pre){
    +'<div class="two"><div><label>Trator</label><select id="f-tr" onchange="if(this.value===\'__novo\')novoCad(\'tr\');else{this.dataset.ant=this.value;sugVh();}">'+(tr.length?'':'<option value="">Nenhum trator ainda</option>')+tr.map(function(t){return '<option>'+esc(t.Trator)+'</option>';}).join('')+'<option value="__novo">+ Cadastrar trator novo</option></select></div>'
    +'<div><label>R$ por hora</label><input id="f-vh" type="number" step="0.01"></div></div>'
    +'<label>Operador (recebe no app dele)</label><select id="f-op" onchange="if(this.value===\'__novo\')novoCad(\'op\');else this.dataset.ant=this.value"><option value="">Sem operador (mandar por WhatsApp)</option>'+(D.operadores||[]).filter(function(o){return o.Ativo!=='nao';}).map(function(o){return '<option>'+esc(o.Nome)+'</option>';}).join('')+'<option value="__novo">+ Cadastrar operador novo</option></select>'
-   +'<div class="two"><div><label>Data</label><input id="f-dt" type="date" value="'+hoje()+'"></div><div><label>Horímetro inicial</label><input id="f-hi" type="number" step="0.1" inputmode="decimal" placeholder="com operador: vem do app"></div></div>'
+   +'<div class="two"><div><label>Data</label><input id="f-dt" type="date" value="'+hoje()+'"></div><div><label>Horímetro inicial</label><input id="f-hi" type="number" step="0.1" inputmode="decimal" placeholder="pode pôr depois"></div></div>'
    +'<button class="btn" style="width:100%;margin:16px 0 0" onclick="salvarServico(this)">Abrir serviço</button>');
   sugVh(); totAreas('f');
   if(pre){ ['serv','tr','op','dt','hi'].forEach(function(k){ var e=$('f-'+k); if(e&&pre[k]!==undefined&&pre[k]!=='__novo') e.value=pre[k]; });
@@ -348,7 +348,7 @@ function salvarNovoOp(bt){ var nm=$('nc-n').value.trim(); if(!nm){alert('Digite 
 function sugVh(){ var t=D.tratores.find(function(x){return x.Trator===($('f-tr')||{}).value;}); if(t&&$('f-vh')) $('f-vh').value=n(t.Valor_Hora); }
 function salvarServico(bt){
   var a=lerAreas('f'), hi=n($('f-hi').value);
-  if(!a){alert('Escolha o pasto.');return;} if(!$('f-tr').value||$('f-tr').value==='__novo'){alert('Escolha o trator.');return;} if(!(hi>0)&&!$('f-op').value){alert('Digite o horímetro inicial (ou escolha o operador: ele manda o horímetro e a foto pelo app GPL Trator).');return;}
+  if(!a){alert('Escolha o pasto.');return;} if(!$('f-tr').value||$('f-tr').value==='__novo'){alert('Escolha o trator.');return;} if(!(hi>0)&&!$('f-op').value){alert('Digite o horímetro inicial (ou escolha o operador e preencha o horímetro depois, no Editar).');return;}
   bt.disabled=true; bt.textContent='Salvando…';
   api('abrir_servico',{area_id:a.id,area:a.l,area_ha:a.ha,servico:$('f-serv').value,trator:$('f-tr').value,valor_hora:n($('f-vh').value),data:$('f-dt').value,hor_ini:hi,operador:$('f-op').value},function(r){
     if(!r.ok){bt.disabled=false;bt.textContent='Abrir serviço';alert('Não salvou: '+(r.erro||''));return;}
