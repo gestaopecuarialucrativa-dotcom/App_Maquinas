@@ -44,7 +44,10 @@ input:focus,select:focus{outline:none;border-color:var(--vm)}
 .calc{font-size:12.5px;color:var(--vm);font-weight:700;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#16261a;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;display:none;z-index:60}
 .off{margin:12px 14px;background:#FDECEA;color:#B71C1C;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:600;display:none}
+.bh{flex:1;border:1.5px solid var(--vm);background:#fff;color:var(--vm);border-radius:11px;padding:11px 6px;font:700 13px Inter,Arial;cursor:pointer}.bh.am{background:#FFF3CD;border-color:#e8d48a;color:#7a5a00}.bh.cl{border-color:transparent;background:#eef3ec}
 .empty{color:var(--mu);font-size:12.5px;padding:8px 0}
+#numeros .cards{margin-top:0}
+#numeros .per button{background:#eef3ec;color:#1f4d2a}#numeros .per button.on{background:var(--vm);color:#fff}
 </style></head><body>
 
 <div id="off" class="off"></div>
@@ -52,16 +55,17 @@ input:focus,select:focus{outline:none;border-color:var(--vm)}
 <!-- INÍCIO -->
 <div id="pg-ini" class="pg on">
  <div id="agora"></div>
- <div class="top"><small id="t-per">FAZENDA ESTRELA</small><div class="big" id="t-custo">R$ 0</div><div style="font-size:12px;color:#d4ecd8">custo de mecanização no período</div>
-  <div id="t-chips"></div>
-  <div class="per" id="per"></div>
-  <button class="fab" onclick="abrirServicoForm()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Abrir serviço</button>
+ <div id="apagar"></div>
+ <button class="btn o" onclick="escolherRel()">Relatórios em PDF (pagos e a pagar)</button>
+ <button class="btn o" id="bt-num" onclick="verNumeros()">Ver números e gráficos</button>
+ <div id="numeros" style="display:none">
+  <div class="sec"><div class="h"><span id="t-per" style="font-weight:800;color:inherit"></span></div><div class="per" id="per" style="margin:8px 0"></div>
+   <div style="font-size:26px;font-weight:800;color:#123d1d" id="t-custo">R$ 0</div><div class="sub">gasto com trator no período (serviços fechados)</div><div id="t-chips" class="sub" style="margin-top:6px"></div></div>
+  <div class="cards"><div class="kc"><b id="k-hha">–</b><span>h por hectare</span></div><div class="kc"><b id="k-rha">–</b><span>R$ por hectare</span></div><div class="kc"><b id="k-ab" style="color:var(--wa)">0</b><span>em aberto</span></div></div>
+  <div class="sec"><div class="h">Mapa dos serviços <span>toque no pino</span></div><div id="mapa-ini"></div></div>
+  <div class="sec"><div class="h">Horas por hectare <span>menor é melhor</span></div><div id="g-efic"></div></div>
+  <div class="sec"><div class="h">Horas por pasto</div><div id="g-anel"></div></div>
  </div>
- <div class="cards"><div class="kc"><b id="k-hha">–</b><span>h por hectare</span></div><div class="kc"><b id="k-rha">–</b><span>R$ por hectare</span></div><div class="kc"><b id="k-ab" style="color:var(--wa)">0</b><span>em aberto</span></div></div>
- <div class="sec"><div class="h">Mapa dos serviços <span>toque no pino</span></div><div id="mapa-ini"></div></div>
- <div class="sec"><div class="h">Eficiência por pasto <span>h/ha · menor é melhor</span></div><div id="g-efic"></div></div>
- <div class="sec"><div class="h">Horas por pasto</div><div id="g-anel"></div></div>
- <button class="btn" onclick="relatorio()"><span style="display:inline-flex;gap:8px;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M9 11h2"/></svg>Gerar relatório do dono (PDF)</span></button>
 </div>
 
 <!-- SERVIÇOS -->
@@ -203,25 +207,44 @@ function render(){
   var VH=L.map(function(s){return n(s.Valor_Hora);}).filter(Boolean), v0=Math.min.apply(null,VH), v1=Math.max.apply(null,VH), vh=VH.length?(v0===v1?rs0(v0):rs0(v0)+' a '+rs0(v1)):'';   /* valor/hora dos serviços do período, não do 1º trator */
   $('t-per').textContent=String(FAZ).toUpperCase()+' · '+per[PER];
   $('t-custo').textContent=rs0(C);
-  $('t-chips').innerHTML='<span class="chip">'+f1(H)+' h</span><span class="chip">'+f2(HA)+' ha</span>'+(vh?'<span class="chip">'+vh+'/h</span>':'');
+  $('t-chips').textContent=f1(H)+' h · '+f2(HA)+' ha'+(vh?' · '+vh+'/h':'');
   $('k-hha').textContent=HA?f2(H/HA):'–'; $('k-rha').textContent=HA?rs0(C/HA):'–';
   $('k-ab').textContent=D.servicos.filter(function(s){return s.Status==='aberto';}).length;
   $('mapa-ini').innerHTML=mapaHTML(P,true);
-  gEfic(P); gAnel(P,H); rServ(); rPag(); rAj(); agora();
+  gEfic(P); gAnel(P,H); rServ(); rPag(); rAj(); agora(); aPagarIni();
 }
+/* v1.20: tela inicial = o que está acontecendo + o que falta pagar. Números e gráficos ficam guardados num botão */
+function verNumeros(){ var e=$('numeros'), ab=e.style.display==='none'; e.style.display=ab?'':'none'; $('bt-num').textContent=ab?'Esconder números e gráficos':'Ver números e gráficos'; if(ab) $('bt-num').scrollIntoView({behavior:'smooth',block:'start'}); }
+function aPagarIni(){ var L=D.servicos.filter(function(s){ return s.Status==='fechado'&&s.Pago!=='sim'&&n(s.Custo)>0; }).sort(function(a,b){ return String(b.Fechado_Em||b.Data).localeCompare(String(a.Fechado_Em||a.Data)); }), T=0; L.forEach(function(s){ T+=n(s.Custo); });
+  $('apagar').innerHTML='<div class="sec"><div class="h">Falta pagar <span style="font-size:15px;font-weight:800;color:#123d1d">'+(L.length?rs(T):'')+'</span></div>'+(L.length?L.map(function(s){ var t=pxTrator(s.Trator), id=esc(s.ID);
+    return '<div style="padding:10px 0;border-top:1px solid var(--ln)"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:15px">'+esc(s.Trator||'Sem trator')+'</b><b style="font-size:15px;white-space:nowrap">'+rs(s.Custo)+'</b></div><div class="sub">'+esc(s.Servico)+' · '+dBR(s.Data).substring(0,5)+(s.Fechado_Em?' a '+dBR(s.Fechado_Em).substring(0,5):'')+' · '+f1(s.Horas)+' h</div>'
+      +(t.PIX_Chave?'<div class="sub">Pix: '+esc(pxLimpo(t.PIX_Chave))+(t.Favorecido?' · '+esc(t.Favorecido):'')+' <a style="color:var(--vm);font-weight:700;padding:6px" onclick="pixForm(\''+id+'\')">editar</a></div>':'<button class="bh am" style="width:100%;margin-top:8px" onclick="pixForm(\''+id+'\')">Pôr o Pix e o favorecido</button>')
+      +'<div style="display:flex;gap:6px;margin-top:8px"><button class="bh" onclick="relRafael(\''+id+'\')">PDF Rafael</button><button class="bh" onclick="relTrator(\''+id+'\')">PDF dono do trator</button></div><button class="bh cl" style="width:100%;margin-top:6px" onclick="jaPaguei(\''+id+'\')">Já paguei</button></div>'; }).join(''):'<div class="empty">Tudo pago.</div>')+'</div>'; }
+function pxTrator(nm){ return (D.tratores||[]).find(function(x){ return x.Trator===nm; })||{}; }
+function pxLimpo(v){ return String(v==null?'':v).replace(/^'/,''); }
+function jaPaguei(id){ var s=D.servicos.find(function(x){ return x.ID===id; }); if(s&&confirm('Marcar '+(s.Trator||'este trator')+' ('+rs(s.Custo)+') como pago?')) marcar('Servicos',id,'Pago','sim'); }
+/* v1.20: põe o Pix direto da tela inicial, sem ir em Ajustes */
+function pixForm(id){ var s=D.servicos.find(function(x){ return x.ID===id; })||{}, t=pxTrator(s.Trator);
+  abrirMdl('<h3>Pix · '+esc(s.Trator||'')+'</h3><label>Chave Pix</label><input id="px-c" autocomplete="off" placeholder="Telefone, CPF, e-mail ou chave" value="'+esc(pxLimpo(t.PIX_Chave))+'"><label>Favorecido (nome que aparece no Pix)</label><input id="px-f" autocomplete="off" value="'+esc(t.Favorecido||'')+'"><button class="btn" style="width:100%;margin:16px 0 0" onclick="pixSalvar(\''+esc(id)+'\',this)">Salvar</button><button class="btn o" style="width:100%;margin:8px 0 0" onclick="fecharMdl()">Fechar</button>'); }
+function pixSalvar(id,bt){ var s=D.servicos.find(function(x){ return x.ID===id; })||{}, t=pxTrator(s.Trator), c=$('px-c').value.trim(), f=$('px-f').value.trim(); if(!c){ alert('Digite a chave Pix.'); return; }
+  bt.disabled=true; bt.textContent='Salvando…';   /* o ' segura o zero da frente do CPF e o + do telefone na planilha */
+  api('salvar_trator',{trator:s.Trator,valor_hora:n(t.Valor_Hora)||n(s.Valor_Hora),pix:/^[0+]/.test(c)?"'"+c:c,favorecido:f},function(r){ if(!r||!r.ok){ bt.disabled=false; bt.textContent='Salvar'; alert('Não salvou: '+((r&&r.erro)||'')); return; }
+    if(t.Trator){ t.PIX_Chave=c; t.Favorecido=f; } else D.tratores.push({Trator:s.Trator,Valor_Hora:n(s.Valor_Hora),Ativo:'sim',PIX_Chave:c,Favorecido:f}); fecharMdl(); render(); toast('Pix salvo.'); }); }
 /* v1.15: a tela inicial abre no que está acontecendo agora — cada serviço aberto com o mapa do dia; tocou, abre o serviço */
 var AG_CACHE={};
 function agora(){ var b=$('agora'); if(!b) return; var hj=hoje(), L=D.servicos.filter(function(s){ return s.Status==='aberto'; });
-  if(!L.length){ b.innerHTML=''; return; }
-  b.innerHTML='<div style="background:linear-gradient(140deg,var(--vd),var(--vm));padding:16px 14px 10px;color:#fff"><small style="color:#b9dcbf;font-size:11px;letter-spacing:.6px;font-weight:700">'+esc(String(FAZ).toUpperCase())+' · AGORA</small><div style="font-size:19px;font-weight:800;margin-top:2px">Serviço'+(L.length>1?'s':'')+' em andamento</div></div>'
+  var cab='<div style="background:linear-gradient(140deg,var(--vd),var(--vm));padding:16px 14px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px"><div><small style="color:#b9dcbf;font-size:11px;letter-spacing:.6px;font-weight:700">'+esc(String(FAZ).toUpperCase())+'</small><div style="font-size:19px;font-weight:800;margin-top:2px">Tratores</div></div><button style="border:0;border-radius:12px;background:#fff;color:#1f6b33;font:800 14px Inter,Arial;padding:11px 14px;white-space:nowrap" onclick="abrirServicoForm()">+ Abrir serviço</button></div>';
+  if(!L.length){ b.innerHTML=cab+'<div class="sec"><div class="h">Agora</div><div class="empty">Nenhum serviço aberto.</div></div>'; return; }
+  b.innerHTML=cab
     +L.map(function(s){ var ev=diasDe(s.ID).filter(function(x){ return String(x.Quando).substring(0,10)===hj&&x.Tipo!=='aviso'; }), ult=ev[ev.length-1], mi=0, km=0;
-      ev.forEach(function(x){ if(x.Tipo==='parada'){ mi+=n(x.Min); km+=n(x.Km); } });
+      porDia(s.ID).forEach(function(g){ if(g.d===hj){ mi=g.min; km=g.km; } });
       var st=!ev.length?['#8a978d','sem notícia hoje']:(ult.Tipo==='inicio'?(new Date().getHours()>=18?['#b07a00','COMECEI das '+String(ult.Quando).substring(11,16)+' sem PAREI']:['#2E7D32','trabalhando desde '+String(ult.Quando).substring(11,16)]):['#b07a00','parou às '+String(ult.Quando).substring(11,16)]);
+      var fh=!n(s.Horimetro_Inicial);
       var t=totServ(s.ID), nt=quandoTxt(diasDe(s.ID).reduce(function(a,x){ var r=String(x.Recebido_Em||''); return r>a?r:a; },'')); if(nt.length===10) nt=dBR(nt).substring(0,5);
       return '<div class="sec" style="margin:10px 14px;cursor:pointer" onclick="'+(rotaDe(s.ID)?'verCaminho':'verDiario')+'(\''+s.ID+'\')">'
-        +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="font-size:15px">'+esc(s.Servico)+' · '+esc(s.Area)+'</b><div class="sub">'+esc(s.Operador||'sem operador')+' · '+esc(s.Trator||'')+'</div></div>'
-        +'<span style="white-space:nowrap;font-size:11.5px;font-weight:700;color:'+st[0]+'"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+st[0]+';margin-right:5px"></i>'+st[1]+'</span></div>'+(nt?'<div class="sub" style="margin-top:4px">Última notícia do celular: '+nt+'</div>':'')
-        +'<div id="agm-'+s.ID+'" style="margin:10px 0 8px;background:#f3f6f2;border-radius:12px;min-height:60px;display:flex;align-items:center;justify-content:center" class="sub">'+(rotaDe(s.ID)?'carregando o mapa…':'o caminho aparece aqui quando o trator mandar')+'</div>'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="font-size:16px">'+esc(s.Trator||'Sem trator')+'</b><div class="sub">'+esc(s.Operador||'sem operador')+' · '+esc(s.Servico)+'</div><div class="sub">'+esc(s.Area)+'</div></div>'
+        +'<span style="white-space:nowrap;font-size:11.5px;font-weight:700;color:'+st[0]+'"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+st[0]+';margin-right:5px"></i>'+st[1]+'</span></div>'+(fh?'<button class="bh am" style="width:100%;margin-top:8px" onclick="event.stopPropagation();editarServ(\''+s.ID+'\')">Falta pôr o horímetro inicial</button>':'')+(nt?'<div class="sub" style="margin-top:4px">Última notícia do celular: '+nt+'</div>':'')
+        +'<div id="agm-'+s.ID+'" style="margin:10px 0 8px;background:#f3f6f2;border-radius:12px;min-height:60px;display:flex;align-items:center;justify-content:center" class="sub">'+(rotaDe(s.ID)?'carregando o mapa…':'O caminho aparece aqui depois do PAREI')+'</div>'
         +'<div style="display:flex;gap:6px"><div style="flex:1;background:#f3f6f2;border-radius:10px;padding:8px 10px"><b style="display:block;font-size:15px">'+(mi?hmin(mi)+' · '+f1(km)+' km':'—')+'</b><span class="sub">hoje, com o app ligado</span></div>'
         +'<div style="flex:1;background:#f3f6f2;border-radius:10px;padding:8px 10px"><b style="display:block;font-size:15px">'+t.dias+' dia'+(t.dias===1?'':'s')+(t.horim?' · '+rs0(t.valor):'')+'</b><span class="sub">'+(t.horim?'no serviço (horímetro)':'de serviço')+'</span></div></div>'
         +'<div class="sub" style="text-align:right;margin-top:6px;font-weight:700;color:var(--vd)">abrir o serviço ›</div></div>'; }).join('');
@@ -260,7 +283,7 @@ function verPasto(i){ var x=window._P[i];
    +'<div class="row"><span>Serviços</span><b>'+esc(Object.keys(x.serv).join(', '))+'</b></div><button class="btn" style="width:100%;margin:14px 0 0" onclick="fecharMdl()">Fechar</button>'); }
 
 // ── gráficos ──
-function cor(v,min,max){ var t=max>min?(v-min)/(max-min):0; return t<.25?['#2e7d32','#66bb6a']:t<.5?['#9e9d24','#cddc39']:t<.75?['#f9a825','#ffd54f']:['#c62828','#ef5350']; }
+function cor(v,min,max){ var t=max>min?(v-min)/(max-min):0; return t<.25?['#2e7d32','#66bb6a']:t<.5?['#9e9d24','#cddc39']:t<.75?['#f9a825','#ffd54f']:['#854F0B','#c58a3d']; }
 function gEfic(P){
   var L=P.filter(function(x){return x.ha>0;}).sort(function(a,b){return a.hha-b.hha;});
   if(!L.length){$('g-efic').innerHTML='<div class="empty">Sem serviços fechados no período.</div>';return;}
@@ -269,7 +292,7 @@ function gEfic(P){
 }
 function gAnel(P,H){
   if(!H){$('g-anel').innerHTML='<div class="empty">Sem horas no período.</div>';return;}
-  var cores=['#1f6b33','#66bb6a','#f9a825','#26a69a','#8d6e63','#5c6bc0','#ef5350'], L=P.slice().sort(function(a,b){return b.h-a.h;}), off=25, arcs='', leg='';
+  var cores=['#1f6b33','#66bb6a','#f9a825','#26a69a','#8d6e63','#5c6bc0','#a1887f'], L=P.slice().sort(function(a,b){return b.h-a.h;}), off=25, arcs='', leg='';
   L.forEach(function(x,i){ var p=x.h/H*100, c=cores[i%cores.length];
     arcs+='<circle cx="21" cy="21" r="15.9" fill="none" stroke="'+c+'" stroke-width="6" stroke-dasharray="'+p+' '+(100-p)+'" stroke-dashoffset="'+off+'"/>'; off-=p;
     leg+='<div style="display:flex;gap:6px;align-items:center;font-size:11.5px;margin:3px 0"><i style="width:9px;height:9px;border-radius:50%;background:'+c+';display:block"></i>'+esc(x.pasto)+' · <b>'+Math.round(p)+'%</b></div>'; });
@@ -419,7 +442,7 @@ function rAj(){ $('pq-n').textContent=AREAS.length+' cadastrados'; $('cf-faz').v
 $('l-tr').innerHTML=D.tratores.length?D.tratores.map(function(t,i){return '<div class="row"><div><b>'+esc(t.Trator)+'</b> · '+rs(t.Valor_Hora)+'/h<div class="sub">'+(t.PIX_Chave?'Pix: '+esc(t.PIX_Chave)+(t.Favorecido?' · '+esc(t.Favorecido):''):'Sem Pix cadastrado')+'</div></div><button class="pill ne" onclick="trEditar('+i+')">editar</button></div>';}).join(''):'<div class="empty">Nenhum trator.</div>'; $('aj-url').textContent=API; rOp(); }
 // v1.6: app GPL Trator — diário do serviço (início com foto e horímetro, paradas com pastos, fim com foto, avisos do almoço)
 function diasDe(id){ return (D.dias||[]).filter(function(x){ return String(x.ID_Servico)===String(id); }).sort(function(a,b){ return String(a.Quando).localeCompare(String(b.Quando)); }); }
-function pastosDe(id){ var T={}; diasDe(id).forEach(function(x){ if(x.Tipo!=='parada') return; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(!m) return; var nm=m[1]||m[4], min=m[1]?(+m[2]*60+ +m[3]):+m[5]; T[nm]=(T[nm]||0)+min; }); });
+function pastosDe(id){ var T={}; diasDe(id).forEach(function(x){ if(x.Tipo!=='parada') return; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(!m) return; var nm=nmPasto(m[1]||m[4]), min=m[1]?(+m[2]*60+ +m[3]):+m[5]; T[nm]=(T[nm]||0)+min; }); });
   return Object.keys(T).sort(function(a,b){ return T[b]-T[a]; }).map(function(k){ var m=T[k]; return {n:k,min:m,txt:m>=60?Math.floor(m/60)+'h'+('0'+(m%60)).slice(-2):m+' min'}; }); }
 function quandoTxt(q){ q=String(q||''); return q.length>=16?q.substring(8,10)+'/'+q.substring(5,7)+' '+q.substring(11,16):q; }
 function fotoId(u){ var m=String(u||'').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); return m?(m[1]||m[2]):''; }
@@ -427,19 +450,23 @@ function fotoHTML(u){ var id=fotoId(u); if(!u) return ''; return '<a href="'+esc
 /* v1.9: relatório do serviço pro consultor — cada dia numa linha, totais em cima, PDF com o mapa do serviço */
 function diaDe(x){ return String((x.Tipo==='parada'?(x.Inicio||x.Quando):x.Quando)||'').replace(/^'/,'').substring(0,10); }
 function hmin(m){ m=Math.round(n(m)); return m>=60?Math.floor(m/60)+'h'+('0'+(m%60)).slice(-2):m+' min'; }
+function minPastos(t){ var m=0; String(t||'').split(' · ').forEach(function(p){ var q=p.match(/ (\d+)h(\d+)$| (\d+) min$/); if(q) m+=q[1]?(+q[1]*60+ +q[2]):+q[3]; }); return m; }
+function nmPasto(t){ return t==='Área sem nome'?'Beirada (fora dos pastos)':t; }
 function porDia(id){ var M={}, O=[];
   diasDe(id).forEach(function(x){ if(x.Tipo==='aviso') return; var d=diaDe(x); if(!d) return; if(!M[d]){ M[d]={ d:d, op:{}, ini:'', fim:'', min:0, km:0, pz:{}, hi:'', hf:'', tr:0 }; O.push(d); } var g=M[d];
     if(x.Operador) g.op[x.Operador]=1; var hh=String(x.Quando||'').substring(11,16);
     if(x.Tipo==='inicio'){ if(!g.ini) g.ini=hh; if(n(x.Horimetro)&&!g.hi) g.hi=x.Horimetro; }
-    if(x.Tipo==='parada'){ g.fim=hh; g.min+=n(x.Min); g.km+=n(x.Km); g.tr++; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(m){ var nm=m[1]||m[4]; g.pz[nm]=(g.pz[nm]||0)+(m[1]?(+m[2]*60+ +m[3]):+m[5]); } }); }
+    if(x.Tipo==='parada'){ var esq=String(x.Quando||'').replace(/^'/,'').substring(0,10)!==d||n(x.Min)>840;   /* v1.20: app ficou ligado de um dia pro outro: vale só o tempo dentro dos pastos; parado (sem km) não conta */
+      if(esq){ var mp=minPastos(x.Pastos); if(mp||n(x.Km)>0.05){ g.esq=1; g.fim=''; g.min+=mp; } } else { g.fim=hh; g.min+=n(x.Min); } g.km+=n(x.Km); g.tr++; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(m){ var nm=nmPasto(m[1]||m[4]); g.pz[nm]=(g.pz[nm]||0)+(m[1]?(+m[2]*60+ +m[3]):+m[5]); } }); }
     if(x.Tipo==='fim'){ g.fim=hh; if(n(x.Horimetro)) g.hf=x.Horimetro; } });
+  var bons=O.filter(function(d){ var g=M[d]; return d===hoje()||g.min>=5||g.km>=0.1||g.hi||g.hf; }); if(bons.length) O=bons;   /* dia de só abrir e fechar o app não conta */
   return O.sort().map(function(d){ var g=M[d]; g.ops=Object.keys(g.op).join(', '); g.pastos=Object.keys(g.pz).sort(function(a,b){ return g.pz[b]-g.pz[a]; }).join(', '); return g; }); }
 function totServ(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), t={ dias:L.length, min:0, km:0 }; L.forEach(function(g){ t.min+=g.min; t.km+=g.km; });
   t.horim=n(s.Horas)>0; t.horas=t.horim?n(s.Horas):t.min/60; t.valor=t.horim?n(s.Custo):t.horas*n(s.Valor_Hora); return t; }
 function verDiario(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), P=pastosDe(id), t=totServ(id);
   var kp=function(v,l){ return '<div style="flex:1;min-width:70px;background:#f3f6f2;border-radius:10px;padding:9px 10px"><b style="display:block;font-size:17px;color:#123d1d">'+v+'</b><span class="sub">'+l+'</span></div>'; };
   var dias=L.slice().reverse().map(function(g){ return '<div class="row" style="display:block;padding:10px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+dBR(g.d).substring(0,5)+' · '+esc(g.ops||'—')+'</b><b>'+hmin(g.min)+'</b></div>'
-      +'<div class="sub">'+(g.ini?g.ini:'?')+' às '+(g.fim||'…')+' · '+f1(g.km)+' km'+(g.tr>1?' · '+g.tr+' trechos':'')+(g.hi?' · horímetro '+f1(g.hi)+(g.hf?' → '+f1(g.hf):''):'')+'</div>'
+      +'<div class="sub">'+(g.ini?g.ini:'?')+(g.esq&&!g.fim?' · não tocou em PAREI':' às '+(g.fim||'…'))+' · '+f1(g.km)+' km'+(g.tr>1?' · '+g.tr+' trechos':'')+(g.hi?' · horímetro '+f1(g.hi)+(g.hf?' → '+f1(g.hf):''):'')+'</div>'
       +(g.pastos?'<div class="sub">'+esc(g.pastos)+'</div>':'')+'</div>'; }).join('');
   var av=(D.dias||[]).filter(function(x){ return x.Tipo==='aviso' && String(x.Operador)===String(s.Operador) && String(x.Quando).substring(0,10)>=String(s.Data).substring(0,10); });
   abrirMdl('<h3>Relatório do serviço</h3><div class="sub" style="margin-bottom:10px">'+esc(s.Servico+' · '+s.Area)+' · '+esc(s.Trator||'')+'</div>'
@@ -475,8 +502,8 @@ function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||
     P=G?Object.keys(G.pz).sort(function(a,b){ return G.pz[b]-G.pz[a]; }).map(function(k){ return { n:k, min:G.pz[k], txt:hmin(G.pz[k]) }; }):[]; }
   var mapaTit=(temDia?'Caminho do dia '+(vDia?dBR(vDia).substring(0,5):'(sem data)'):'Onde o serviço foi feito · todos os dias')+(CM_ZOOM==='__serv'?' · área do serviço':'');
   var monta=function(mapa){
-    var tab=L.map(function(g){ return '<tr><td>'+dBR(g.d).substring(0,5)+'</td><td>'+esc(g.ops)+'</td><td>'+(g.ini||'?')+' às '+(g.fim||'…')+'</td><td>'+hmin(g.min)+'</td><td>'+f1(g.km)+'</td><td>'+esc(g.pastos)+'</td></tr>'; }).join('');
-    var corpo='<div class="kp"><div><b>'+(temDia?(vDia?dBR(vDia).substring(0,5):'—'):t.dias)+'</b><span>'+(temDia?'Dia':'Dias trabalhados')+'</span></div><div><b>'+hmin(t.min)+'</b><span>Com o app ligado</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div>'+(t.horim?'<div><b>'+f1(s.Horas)+' h · '+rs0(t.valor)+'</b><span>Horímetro e valor</span></div>':'<div><b>'+f1(s.Horimetro_Inicial)+'</b><span>Horímetro inicial</span></div>')+'</div>'
+    var tab=L.map(function(g){ return '<tr><td>'+dBR(g.d).substring(0,5)+'</td><td>'+esc(g.ops)+'</td><td>'+(g.ini||'?')+(g.esq&&!g.fim?' (sem PAREI)':' às '+(g.fim||'…'))+'</td><td>'+hmin(g.min)+'</td><td>'+f1(g.km)+'</td><td>'+esc(g.pastos)+'</td></tr>'; }).join('');
+    var corpo='<div class="kp"><div><b>'+(temDia?(vDia?dBR(vDia).substring(0,5):'—'):t.dias)+'</b><span>'+(temDia?'Dia':'Dias trabalhados')+'</span></div><div><b>'+hmin(t.min)+'</b><span>Com o app ligado</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div>'+(t.horim?'<div><b>'+rs0(t.valor)+'</b><span>'+f1(s.Horas)+' h no horímetro</span></div>':'<div><b>'+f1(s.Horimetro_Inicial)+'</b><span>Horímetro inicial</span></div>')+'</div>'
       +'<div class="nt">'+esc(s.Trator||'')+' · '+rs0(s.Valor_Hora)+'/h'+(n(s.Area_ha)?' · '+f1(s.Area_ha)+' ha':'')+(t.horim?' · horímetro '+f1(s.Horimetro_Inicial)+' → '+f1(s.Horimetro_Final)+' ('+f1(s.Horas)+' h)':' · serviço aberto: tempo do app (COMECEI ao PAREI), não é horímetro; horas e valor saem do horímetro no fechamento')+'</div>'
       +(mapa?'<div class="g">'+esc(mapaTit)+'</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">'+(temDia?'Azul (desenho) / amarelo (satélite) = caminho do trator no dia':'Verde = trator, todos os dias, dentro dos pastos')+' · laranja = área a roçar ('+f1(cmHaTot())+' ha) · azul tracejado = contorno a cavalo</div>':'')
       +'<div class="g">Dia a dia</div><div class="tbw"><table class="tb"><tr><th>Dia</th><th>Operador</th><th>Horário</th><th>App ligado</th><th>Km</th><th>Pastos</th></tr>'+(tab||'<tr><td colspan="6">Nada ainda.</td></tr>')
@@ -694,8 +721,50 @@ function pdfCss(){
   +'.pxw{display:flex;gap:4mm;padding:3mm 13mm 0;flex-wrap:wrap}.px{flex:1;min-width:60mm;background:#f3f6f2;border-radius:3mm;padding:3.5mm 4mm;font-size:9pt}.px span{display:block;font-size:8pt;color:#6b7b6f}.px b{display:block;font-size:11pt;color:#123d1d;margin-top:.8mm}.px i{display:block;font-style:normal;color:#4d5d51;margin-top:.5mm}.px.tot{flex:0 0 45mm;min-width:0}'
   +'.rod{position:absolute;bottom:6mm;left:13mm;right:13mm;display:flex;justify-content:space-between;gap:4mm;font-size:7.5pt;color:#8a978d}';
 }
-function relatorio(){
-  var L=fechados(), P=porPasto(L).filter(function(x){return x.ha>0;}), H=0,C=0,HA=0; L.forEach(function(s){H+=n(s.Horas);C+=n(s.Custo);}); P.forEach(function(x){HA+=x.ha;});
+/* v1.20: relatório do dono separado por serviço/trator (ou todos juntos) */
+function escolherRel(){ var L=D.servicos.filter(function(s){ return s.Status==='fechado'; }).sort(function(a,b){ return String(b.Fechado_Em||b.Data).localeCompare(String(a.Fechado_Em||a.Data)); });
+  if(!L.length){ alert('Nenhum serviço fechado ainda.'); return; }
+  abrirMdl('<h3>Relatórios</h3>'+L.map(function(s){ var id=esc(s.ID); return '<div style="padding:10px 0;border-top:1px solid var(--ln)"><b>'+esc(s.Trator||'Sem trator')+'</b> · '+rs(s.Custo)+' <span class="pill '+(s.Pago==='sim'?'ok':'wa')+'">'+(s.Pago==='sim'?'pago':'a pagar')+'</span><div class="sub">'+esc(s.Servico+' · '+s.Area)+' · '+dBR(s.Data).substring(0,5)+(s.Fechado_Em?' a '+dBR(s.Fechado_Em).substring(0,5):'')+' · '+f1(s.Horas)+' h</div><div style="display:flex;gap:6px;margin-top:8px"><button class="bh" onclick="fecharMdl();relRafael(\''+id+'\')">PDF Rafael</button><button class="bh" onclick="fecharMdl();relTrator(\''+id+'\')">PDF dono do trator</button></div></div>'; }).join('')
+    +'<button class="btn o" style="width:100%;margin:10px 0 0" onclick="fecharMdl();relatorio()">Todos juntos</button><button class="btn o" style="width:100%;margin:8px 0 0" onclick="fecharMdl()">Fechar</button>'); }
+/* v1.20: área roçada pelo caminho do GPS. Junta as passadas vizinhas (até 10 m entre elas), tira as idas e voltas sozinhas e conta só dentro dos pastos. É aproximada: o GPS erra alguns metros. */
+var RO_LARG=1.6, RO_JUNTA=5, RO_CORR=6;
+function dist2(f,W,H){ var N=Math.max(W,H), v=new Int32Array(N), z=new Float64Array(N+1), a=new Float64Array(N), o=new Float32Array(W*H), i,x,y;
+  var um=function(m,get,set){ var k=0,q; v[0]=0; z[0]=-1e20; z[1]=1e20; for(q=0;q<m;q++) a[q]=get(q); for(q=1;q<m;q++){ var t=((a[q]+q*q)-(a[v[k]]+v[k]*v[k]))/(2*q-2*v[k]); while(t<=z[k]){ k--; t=((a[q]+q*q)-(a[v[k]]+v[k]*v[k]))/(2*q-2*v[k]); } k++; v[k]=q; z[k]=t; z[k+1]=1e20; } k=0; for(q=0;q<m;q++){ while(z[k+1]<q) k++; set(q,(q-v[k])*(q-v[k])+a[v[k]]); } };
+  for(i=0;i<W*H;i++) o[i]=f(i)?0:1e10;
+  for(x=0;x<W;x++) um(H,function(q){ return o[q*W+x]; },function(q,b){ o[q*W+x]=b; });
+  for(y=0;y<H;y++) um(W,function(q){ return o[y*W+q]; },function(q,b){ o[y*W+q]=b; });
+  return o; }
+function areaRocada(SG,s){ var ids=areasDe(s), nm=AREAS.filter(function(a){ return ids.indexOf(a.id)>=0; }).map(function(a){ return a.l; }), PZ=CANAA_MAPA.filter(function(z){ return /^Pasto/.test(z.n||'')&&(!nm.length||nm.indexOf(z.n)>=0); }); if(!PZ.length||!SG.length) return 0;
+  var c=0.5, x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; PZ.forEach(function(z){ z.c.forEach(function(q){ x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]); }); });
+  var kx=111320*Math.cos((y0+y1)/2*Math.PI/180), ky=110574, mg=20, W=Math.ceil(((x1-x0)*kx+2*mg)/c), H=Math.ceil(((y1-y0)*ky+2*mg)/c), px=function(q){ return [((q[0]-x0)*kx+mg)/c,((q[1]-y0)*ky+mg)/c]; };
+  var L=new Uint8Array(W*H), tem=0; SG.forEach(function(g){ for(var i=1;i<g.p.length;i++){ var a=px(g.p[i-1]), b=px(g.p[i]), d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(d*c>40) continue; for(var k=0,m=Math.ceil(d)+1;k<=m;k++){ var X=Math.round(a[0]+(b[0]-a[0])*k/m), Y=Math.round(a[1]+(b[1]-a[1])*k/m); if(X>=0&&Y>=0&&X<W&&Y<H){ L[Y*W+X]=1; tem=1; } } } }); if(!tem) return 0;
+  var A=dist2(function(i){ return L[i]; },W,H), R=RO_JUNTA/c, B=dist2(function(i){ return A[i]>R*R; },W,H), e=(RO_JUNTA-RO_LARG/2)/c, C=dist2(function(i){ return B[i]<e*e; },W,H), q=RO_CORR/c, E=dist2(function(i){ return C[i]>q*q; },W,H), n1=0;
+  var P=PZ.map(function(z){ return z.c.map(px); });
+  for(var y=0;y<H;y++) for(var x=0;x<W;x++){ if(E[y*W+x]>q*q) continue; if(P.some(function(p){ var ins=false; for(var i=0,j=p.length-1;i<p.length;j=i++) if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) ins=!ins; return ins; })) n1++; }
+  return n1*c*c/10000; }
+function relMonta(tit,sub,corpo,arq){ pdfAbrir(tit,'<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+esc(arq)+'</title><style>'+pdfCss()+'.lin{display:flex;justify-content:space-between;gap:6mm;margin:0 13mm;padding:3.2mm 0;border-bottom:1px solid #e3e8e1;font-size:11.5pt}.lin span{color:#4d5d51}.lin b{text-align:right}.lin.t{font-size:15pt;border-bottom:none;background:#eaf3e6;border-radius:3mm;margin-top:3mm;padding:5mm}.lin.t span{color:#123d1d;font-weight:700}</style></head><body><div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>'+esc(FAZ)+'</span></div><div class="ey">'+esc(tit)+'</div><div class="tt">'+esc(sub)+'</div><div class="cx">'+corpo+'</div><div class="rod"><span>'+esc(FAZ)+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL</span></div></div></body></html>'); }
+function relLin(a,b,t){ return '<div class="lin'+(t?' t':'')+'"><span>'+a+'</span><b>'+b+'</b></div>'; }
+function relPer(s){ return dBR(s.Data)+(s.Fechado_Em?' a '+dBR(s.Fechado_Em):''); }
+function relPago(s){ return s.Pago==='sim'?'Pago'+(s.Pago_Em?' em '+dBR(s.Pago_Em):''):'A pagar'; }
+function relPix(s){ var t=pxTrator(s.Trator); return t.PIX_Chave?relLin('Pix',esc(pxLimpo(t.PIX_Chave)))+(t.Favorecido?relLin('Favorecido',esc(t.Favorecido)):''):''; }
+function semPix(s){ return s.Pago!=='sim'&&!pxTrator(s.Trator).PIX_Chave&&!confirm('O Pix de '+(s.Trator||'este trator')+' ainda não foi colocado. Gerar o PDF sem o Pix?'); }
+/* pro dono do trator: só o acerto pelo horímetro */
+function relTrator(id){ var s=D.servicos.find(function(x){ return x.ID===id; }); if(!s||semPix(s)) return;
+  relMonta('Acerto do trator',s.Trator||'Trator',relLin('Serviço',esc(s.Servico))+relLin('Período',relPer(s))+(s.Operador?relLin('Operador',esc(s.Operador)):'')
+    +(n(s.Horimetro_Final)?relLin('Horímetro inicial',f1(s.Horimetro_Inicial))+relLin('Horímetro final',f1(s.Horimetro_Final)):'')+relLin('Horas trabalhadas',f1(s.Horas)+' h')+relLin('Valor da hora',rs(s.Valor_Hora))+relLin('Total',rs(s.Custo),1)+'<div style="height:5mm"></div>'+relLin('Situação',relPago(s))+relPix(s),'Acerto '+(s.Trator||'')+' '+FAZ); }
+/* pro Rafael: o que foi feito, quanto custou e pra quem pagar */
+function relRafael(id){ var s=D.servicos.find(function(x){ return x.ID===id; }); if(!s||semPix(s)) return; var L=porDia(id);
+  var monta=function(mapa,ha){ var k=function(v,l){ return '<div><b>'+v+'</b><span>'+l+'</span></div>'; };
+    var kp=k(rs0(s.Custo),s.Pago==='sim'?'Pago':'Total a pagar')+k(f1(s.Horas)+' h','No horímetro')+(ha?k(f1(ha)+' ha','Área roçada, aproximada')+k(rs0(Math.round(n(s.Custo)/ha/10)*10),'Por hectare, aproximado'):k(rs0(s.Valor_Hora),'Valor da hora')+(L.length?k(L.length,'Dias trabalhados'):''));
+    relMonta('Serviço de trator',(s.Trator||'')+' · '+s.Servico,'<div class="kp">'+kp+'</div><div class="nt">'+relPer(s)+(s.Operador?' · Operador: '+esc(s.Operador):'')+(ha&&L.length?' · '+L.length+' dias trabalhados':'')+' · '+rs0(s.Valor_Hora)+' por hora</div>'
+      +(mapa?'<div class="g">Onde o trator trabalhou</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">Verde = caminho do trator · laranja = o que ainda falta roçar ('+f1(cmHaTot())+' ha, medido em 29/12)</div>':'')
+      +(ha?'<div class="nt" style="text-align:center">A área é calculada pelo caminho do GPS e por isso é aproximada.</div>':'')
+      +'<div class="g">Pagamento</div>'+relLin(f1(s.Horas)+' h × '+rs(s.Valor_Hora),rs(s.Custo),1)+relLin('Situação',relPago(s))+relPix(s),'Rafael '+(s.Trator||'')+' '+FAZ); };
+  if(!rotaDe(id)){ monta('',0); return; }
+  toast('Montando o PDF…'); api('ver_rota',{id:id},function(r){ var SG=r&&r.ok?cmSegs(r.coords):[], V=cmResumo(id,SG), ha=0, z0=CM_ZOOM; try{ ha=areaRocada(SG,s); }catch(e){} if(ha<0.1) ha=0; CM_ZOOM=''; var m=V.length?svgDois(V,340,false).replace(/ stroke="#4fc3f7"/g,' stroke="none"'):''; CM_ZOOM=z0; monta(m,ha); }); }
+function relatorio(id){
+  var um=id?D.servicos.find(function(x){ return x.ID===id; }):null;
+  var L=um?[um]:fechados(), P=porPasto(L).filter(function(x){return x.ha>0;}), H=0,C=0,HA=0; L.forEach(function(s){H+=n(s.Horas);C+=n(s.Custo);}); P.forEach(function(x){HA+=x.ha;});
   if(!L.length){alert('Não há serviços fechados no período.');return;}
   var per={mes:'Este mês',ano:'Este ano',tudo:'Todo o período'}[PER]||'';
   var tab=P.map(function(x){return '<tr><td>'+esc(x.pasto)+'</td><td>'+esc(Object.keys(x.serv).join(', '))+'</td><td>'+f2(x.ha)+' ha</td><td>'+f1(x.h)+' h</td><td>'+f2(x.hha)+'</td><td>'+rs(x.c)+'</td><td>'+rs(x.rha)+'</td></tr>';}).join('');
@@ -712,14 +781,14 @@ function relatorio(){
     rk='<div class="g">Horas por hectare (menor = trator rendeu mais)</div>'+o.map(function(x){ return '<div class="r"><span>'+esc(x.pasto)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(x.hha/mx*100))+'%"></i></div><b>'+f2(x.hha)+' h/ha</b></div>'; }).join(''); }
   var mapa=MAPA_IMG?'<div class="g">Pastos trabalhados</div><div class="mapw">'+mapaHTML(P,false).replace(/onclick="[^"]*"/g,'')+'</div>':'';
   var corpo='<div class="kp"><div><b>'+f2(HA)+' ha</b><span>Área trabalhada</span></div><div><b>'+f1(H)+' h</b><span>Horas de trator</span></div><div><b>'+(HA?f2(H/HA):'–')+'</b><span>Horas por hectare</span></div><div><b>'+(HA?rs(C/HA):'–')+'</b><span>Custo por hectare</span></div></div>'
-    +'<div class="nt">Rendimento: <b>'+(H?f2(HA/H):'–')+' ha por hora</b> · Custo total: <b>'+rs(C)+'</b></div>'
+    +'<div class="nt">'+(um?'Trator: <b>'+esc(um.Trator||'—')+'</b>'+(um.Operador?' · Operador: <b>'+esc(um.Operador)+'</b>':'')+' · Horímetro: <b>'+f1(um.Horimetro_Inicial)+' a '+f1(um.Horimetro_Final)+'</b> · '+rs(um.Valor_Hora)+'/h<br>':'')+'Rendimento: <b>'+(H?f2(HA/H):'–')+' ha por hora</b> · Custo total: <b>'+rs(C)+'</b></div>'
     +mapa
     +'<div class="g">Serviços por pasto</div><div class="tbw"><table class="tb"><tr><th>Pasto(s)</th><th>Serviço</th><th>Área</th><th>Horas</th><th>h/ha</th><th>Custo</th><th>R$/ha</th></tr>'+tab
     +'<tr class="tot"><td>Total</td><td></td><td>'+f2(HA)+' ha</td><td>'+f1(H)+' h</td><td>'+(HA?f2(H/HA):'–')+'</td><td>'+rs(C)+'</td><td>'+(HA?rs(C/HA):'–')+'</td></tr></table></div>'
     +rk+pagto;
-  var pg='<div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>Máquinas · '+esc(FAZ)+'</span></div><div class="ey">Relatório de máquinas</div><div class="tt">'+esc(per)+' · serviços fechados</div><div class="cx">'+corpo+'</div>'
+  var pg='<div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>Máquinas · '+esc(FAZ)+'</span></div><div class="ey">Relatório de máquinas</div><div class="tt">'+(um?esc(um.Trator||'')+' · '+esc(um.Servico||''):esc(per)+' · serviços fechados')+'</div><div class="cx">'+corpo+'</div>'
     +'<div class="rod"><span>'+esc(FAZ)+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL · 1/1</span></div></div>';
-  pdfAbrir('Relatório de máquinas','<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório de Máquinas · '+esc(FAZ)+'</title><style>'+pdfCss()+'</style></head><body>'+pg+'</body></html>');
+  pdfAbrir('Relatório de máquinas','<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório de Máquinas · '+(um?esc(um.Trator||'')+' · ':'')+esc(FAZ)+'</title><style>'+pdfCss()+'</style></head><body>'+pg+'</body></html>');
 }
 
 carregar();
