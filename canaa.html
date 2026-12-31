@@ -442,7 +442,8 @@ function rAj(){ $('pq-n').textContent=AREAS.length+' cadastrados'; $('cf-faz').v
 $('l-tr').innerHTML=D.tratores.length?D.tratores.map(function(t,i){return '<div class="row"><div><b>'+esc(t.Trator)+'</b> · '+rs(t.Valor_Hora)+'/h<div class="sub">'+(t.PIX_Chave?'Pix: '+esc(t.PIX_Chave)+(t.Favorecido?' · '+esc(t.Favorecido):''):'Sem Pix cadastrado')+'</div></div><button class="pill ne" onclick="trEditar('+i+')">editar</button></div>';}).join(''):'<div class="empty">Nenhum trator.</div>'; $('aj-url').textContent=API; rOp(); }
 // v1.6: app GPL Trator — diário do serviço (início com foto e horímetro, paradas com pastos, fim com foto, avisos do almoço)
 function diasDe(id){ return (D.dias||[]).filter(function(x){ return String(x.ID_Servico)===String(id); }).sort(function(a,b){ return String(a.Quando).localeCompare(String(b.Quando)); }); }
-function pastosDe(id){ var T={}; diasDe(id).forEach(function(x){ if(x.Tipo!=='parada') return; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(!m) return; var nm=nmPasto(m[1]||m[4]), min=m[1]?(+m[2]*60+ +m[3]):+m[5]; T[nm]=(T[nm]||0)+min; }); });
+function pastosDe(id){ var T={}, FO=temFolga(D.servicos.find(function(x){ return x.ID===id; })); if(FO){ porDia(id).forEach(function(g){ for(var k in g.pz) T[k]=(T[k]||0)+g.pz[k]; }); }
+  else diasDe(id).forEach(function(x){ if(x.Tipo!=='parada') return; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(!m) return; var nm=nmPasto(m[1]||m[4]), min=m[1]?(+m[2]*60+ +m[3]):+m[5]; T[nm]=(T[nm]||0)+min; }); });
   return Object.keys(T).sort(function(a,b){ return T[b]-T[a]; }).map(function(k){ var m=T[k]; return {n:k,min:m,txt:m>=60?Math.floor(m/60)+'h'+('0'+(m%60)).slice(-2):m+' min'}; }); }
 function quandoTxt(q){ q=String(q||''); return q.length>=16?q.substring(8,10)+'/'+q.substring(5,7)+' '+q.substring(11,16):q; }
 function fotoId(u){ var m=String(u||'').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); return m?(m[1]||m[2]):''; }
@@ -459,6 +460,7 @@ function porDia(id){ var M={}, O=[];
     if(x.Tipo==='parada'){ var esq=String(x.Quando||'').replace(/^'/,'').substring(0,10)!==d||n(x.Min)>840;   /* v1.20: app ficou ligado de um dia pro outro: vale só o tempo dentro dos pastos; parado (sem km) não conta */
       if(esq){ var mp=minPastos(x.Pastos); if(mp||n(x.Km)>0.05){ g.esq=1; g.fim=''; g.min+=mp; } } else { g.fim=hh; g.min+=n(x.Min); } g.km+=n(x.Km); g.tr++; String(x.Pastos||'').split(' · ').forEach(function(p){ var m=p.match(/^(.*) (\d+)h(\d+)$|^(.*) (\d+) min$/); if(m){ var nm=nmPasto(m[1]||m[4]); g.pz[nm]=(g.pz[nm]||0)+(m[1]?(+m[2]*60+ +m[3]):+m[5]); } }); }
     if(x.Tipo==='fim'){ g.fim=hh; if(n(x.Horimetro)) g.hf=x.Horimetro; } });
+  if(temFolga(D.servicos.find(function(x){ return x.ID===id; }))) O.forEach(function(d){ var g=M[d], s=0; for(var k in g.pz) s+=g.pz[k]; var f=Math.round(g.min-s); if(f>=5){ var nb='Beirada (fora dos pastos)'; g.pz[nb]=(g.pz[nb]||0)+f; } });   /* v1.22: o tempo que o app não achou em nenhum pasto aparece na beirada, não some */
   var bons=O.filter(function(d){ var g=M[d]; return d===hoje()||g.min>=5||g.km>=0.1||g.hi||g.hf; }); if(bons.length) O=bons;   /* dia de só abrir e fechar o app não conta */
   return O.sort().map(function(d){ var g=M[d]; g.ops=Object.keys(g.op).join(', '); g.pastos=Object.keys(g.pz).sort(function(a,b){ return g.pz[b]-g.pz[a]; }).join(', '); return g; }); }
 function totServ(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{}, L=porDia(id), t={ dias:L.length, min:0, km:0 }; L.forEach(function(g){ t.min+=g.min; t.km+=g.km; });
@@ -478,10 +480,16 @@ function verDiario(id){ var s=D.servicos.find(function(x){return x.ID===id;})||{
     +'<div style="display:flex;gap:8px;margin:14px 0 0">'+(rotaDe(id)?'<button class="btn o" style="flex:1" onclick="verCaminho(\''+id+'\',\'__res\')">Ver mapa</button>':'')+'<button class="btn" style="flex:1" onclick="pdfServico(\''+id+'\')">PDF do serviço</button></div>'
     +'<button class="btn o" style="width:100%;margin:8px 0 0" onclick="fecharMdl()">Fechar</button>'); }
 /* trechos dentro dos pastos do serviço (sem ida e volta do galpão) */
+/* v1.22: o mapa tem erro na divisa (foi desenhado no olho). Vale o serviço em toda a fazenda e até FOLGA_M metros pra fora da linha. Serviço de antes de 29/12 (já pago) fica com a conta antiga, pra não mudar o relatório que já foi mandado. */
+var FOLGA_M=50;
+function temFolga(s){ return String((s||{}).Data||'')>='2026-12-29'; }
+function cmFolga(q){ var kx=111320*Math.cos(q[1]*Math.PI/180), ky=110574; return CANAA_MAPA.some(function(z){ var c=z.c, ins=false; for(var i=0,j=c.length-1;i<c.length;j=i++){ if(((c[i][1]>q[1])!==(c[j][1]>q[1]))&&(q[0]<(c[j][0]-c[i][0])*(q[1]-c[i][1])/((c[j][1]-c[i][1])||1e-12)+c[i][0])) ins=!ins; var ax=(c[j][0]-q[0])*kx, ay=(c[j][1]-q[1])*ky, dx=(c[i][0]-c[j][0])*kx, dy=(c[i][1]-c[j][1])*ky, t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/((dx*dx+dy*dy)||1e-9))); if(Math.hypot(ax+t*dx,ay+t*dy)<=FOLGA_M) return true; } return ins; }); }
+function txFolga(fora){ return fora>=0.05?'Inclui cerca de '+f1(fora)+' ha fora da linha da divisa (até '+FOLGA_M+' m). A divisa do mapa ainda vai ser medida de novo.':''; }
 function cmResumo(id,SG){ var sv=D.servicos.filter(function(x){ return x.ID===id; })[0]||{}, ids=String(sv.Area_ID||'').split(',').map(function(x){ return x.trim(); }).filter(Boolean);
   var nomes=ids.map(function(i){ var a=AREAS.filter(function(q){ return q.id===i; })[0]; return a?a.l:''; }).filter(Boolean);
   var PZ=CANAA_MAPA.filter(function(z){ return z.t!=='f'&&z.t!=='x'&&(nomes.length?nomes.indexOf(z.n)>=0:/^Pasto/.test(z.n||'')); });
   var dentro=function(q){ return PZ.some(function(z){ var c=z.c, ins=false; for(var i=0,j=c.length-1;i<c.length;j=i++){ if(((c[i][1]>q[1])!==(c[j][1]>q[1]))&&(q[0]<(c[j][0]-c[i][0])*(q[1]-c[i][1])/((c[j][1]-c[i][1])||1e-12)+c[i][0])) ins=!ins; } return ins; }); };
+  if(temFolga(sv)) dentro=cmFolga;
   var NV=[]; SG.forEach(function(g){ var cur=null; g.p.forEach(function(q){ if(dentro(q)){ if(!cur){ cur={ d:'__res', p:[] }; NV.push(cur); } cur.p.push(q); } else cur=null; }); });
   return NV.filter(function(g){ return g.p.length>1; }); }
 function svgDois(SGv,W,dia){ var s0=CM_SAT, a, b; CM_SAT=false; a=svgResumo(SGv,W,dia); CM_SAT=true; b=svgResumo(SGv,W,dia); CM_SAT=s0;
@@ -501,11 +509,12 @@ function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||
   if(temDia){ var G=L.filter(function(g){ return g.d===vDia; })[0]; L=G?[G]:[]; t={ dias:L.length, min:G?G.min:0, km:G?G.km:0, horim:false, valor:0 };
     P=G?Object.keys(G.pz).sort(function(a,b){ return G.pz[b]-G.pz[a]; }).map(function(k){ return { n:k, min:G.pz[k], txt:hmin(G.pz[k]) }; }):[]; }
   var mapaTit=(temDia?'Caminho do dia '+(vDia?dBR(vDia).substring(0,5):'(sem data)'):'Onde o serviço foi feito · todos os dias')+(CM_ZOOM==='__serv'?' · área do serviço':'');
-  var monta=function(mapa){
+  var monta=function(mapa,ha,fora){
     var tab=L.map(function(g){ return '<tr><td>'+dBR(g.d).substring(0,5)+'</td><td>'+esc(g.ops)+'</td><td>'+(g.ini||'?')+(g.esq&&!g.fim?' (sem PAREI)':' às '+(g.fim||'…'))+'</td><td>'+hmin(g.min)+'</td><td>'+f1(g.km)+'</td><td>'+esc(g.pastos)+'</td></tr>'; }).join('');
     var corpo='<div class="kp"><div><b>'+(temDia?(vDia?dBR(vDia).substring(0,5):'—'):t.dias)+'</b><span>'+(temDia?'Dia':'Dias trabalhados')+'</span></div><div><b>'+hmin(t.min)+'</b><span>Com o app ligado</span></div><div><b>'+f1(t.km)+' km</b><span>Rodou</span></div>'+(t.horim?'<div><b>'+rs0(t.valor)+'</b><span>'+f1(s.Horas)+' h no horímetro</span></div>':'<div><b>'+f1(s.Horimetro_Inicial)+'</b><span>Horímetro inicial</span></div>')+'</div>'
       +'<div class="nt">'+esc(s.Trator||'')+' · '+rs0(s.Valor_Hora)+'/h'+(n(s.Area_ha)?' · '+f1(s.Area_ha)+' ha':'')+(t.horim?' · horímetro '+f1(s.Horimetro_Inicial)+' → '+f1(s.Horimetro_Final)+' ('+f1(s.Horas)+' h)':' · serviço aberto: tempo do app (COMECEI ao PAREI), não é horímetro; horas e valor saem do horímetro no fechamento')+'</div>'
-      +(mapa?'<div class="g">'+esc(mapaTit)+'</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">'+(temDia?'Azul (desenho) / amarelo (satélite) = caminho do trator no dia':'Verde = trator, todos os dias, dentro dos pastos')+' · laranja = área a roçar ('+f1(cmHaTot())+' ha) · azul tracejado = contorno a cavalo</div>':'')
+      +(mapa?'<div class="g">'+esc(mapaTit)+'</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">'+(temDia?'Azul (desenho) / amarelo (satélite) = caminho do trator no dia':(temFolga(s)?'Verde = trator, todos os dias':'Verde = trator, todos os dias, dentro dos pastos'))+' · laranja = área a roçar ('+f1(cmHaTot())+' ha) · azul tracejado = contorno a cavalo</div>':'')
+      +(ha?'<div class="nt" style="text-align:center"><b>Área roçada: cerca de '+f1(ha)+' ha</b>, pelo caminho do GPS. '+txFolga(fora)+'</div>':'')
       +'<div class="g">Dia a dia</div><div class="tbw"><table class="tb"><tr><th>Dia</th><th>Operador</th><th>Horário</th><th>App ligado</th><th>Km</th><th>Pastos</th></tr>'+(tab||'<tr><td colspan="6">Nada ainda.</td></tr>')
       +(L.length>1?'<tr class="tot"><td>Total</td><td></td><td></td><td>'+hmin(t.min)+'</td><td>'+f1(t.km)+'</td><td></td></tr>':'')+'</table></div>'
       +(P.length?'<div class="g">Tempo em cada pasto</div>'+P.map(function(p){ var mx=P[0].min||1; return '<div class="r"><span>'+esc(p.n)+'</span><div class="bar"><i style="width:'+Math.max(4,Math.round(p.min/mx*100))+'%"></i></div><b>'+p.txt+'</b></div>'; }).join(''):'');
@@ -514,7 +523,7 @@ function pdfServico(id){ var s=D.servicos.find(function(x){return x.ID===id;})||
     pdfAbrir('Relatório do serviço','<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Serviço · '+esc(s.Area)+' · '+esc(FAZ)+'</title><style>'+pdfCss()+'</style></head><body>'+pg+'</body></html>'); };
   if(!rotaDe(id)){ monta(''); return; }
   toast('Montando o PDF…'); api('ver_rota',{id:id},function(r){ var SG=r&&r.ok?cmSegs(r.coords):[];
-    var V=temDia?SG.filter(function(g){ return g.d===(vDia||''); }):cmResumo(id,SG); monta(V.length?svgDois(V,340,temDia):''); }); }
+    var V=temDia?SG.filter(function(g){ return g.d===(vDia||''); }):cmResumo(id,SG), ha=0; if(temFolga(s)){ try{ ha=areaRocada(temDia?V:SG,s); }catch(e){} if(ha<0.1) ha=0; } monta(V.length?svgDois(V,340,temDia):'',ha,RO_FORA); }); }
 function rotaDe(id){ return (D.rotas||[]).filter(function(r){ return String(r.ID_Servico)===String(id); })[0]||null; }
 /* v1.7: o caminho vem separado por dia ("#2026-12-22" marca o começo de cada trecho); cada dia tem uma cor e dá pra ver um dia só */
 /* v1.11: ampliar no pasto escolhido (no mapa e no PDF) */
@@ -578,12 +587,7 @@ function verCaminho(id,dia){
     /* v1.8: abre no último dia; "Resumo do serviço" junta todos os dias, só o que ficou dentro dos pastos do serviço (sem a ida e volta) */
     if(!dia&&DIAS.length) dia=DIAS[DIAS.length-1];
     var RES=dia==='__res', SGv=RES?SG:SG.filter(function(g){ return g.d===dia; });
-    if(RES){ var sv=D.servicos.filter(function(x){ return x.ID===id; })[0]||{}, ids=String(sv.Area_ID||'').split(',').map(function(x){ return x.trim(); }).filter(Boolean);
-      var nomes=ids.map(function(i){ var a=AREAS.filter(function(q){ return q.id===i; })[0]; return a?a.l:''; }).filter(Boolean);
-      var PZ=CANAA_MAPA.filter(function(z){ return z.t!=='f'&&z.t!=='x'&&(nomes.length?nomes.indexOf(z.n)>=0:/^Pasto/.test(z.n||'')); });
-      var dentro=function(q){ return PZ.some(function(z){ var c=z.c, ins=false; for(var i=0,j=c.length-1;i<c.length;j=i++){ if(((c[i][1]>q[1])!==(c[j][1]>q[1]))&&(q[0]<(c[j][0]-c[i][0])*(q[1]-c[i][1])/((c[j][1]-c[i][1])||1e-12)+c[i][0])) ins=!ins; } return ins; }); };
-      var NV=[]; SG.forEach(function(g){ var cur=null; g.p.forEach(function(q){ if(dentro(q)){ if(!cur){ cur={ d:'__res', p:[] }; NV.push(cur); } cur.p.push(q); } else cur=null; }); });
-      SGv=NV.filter(function(g){ return g.p.length>1; }); if(!SGv.length){ b.textContent='Ainda não tem passada dentro dos pastos do serviço.'; return; } }
+    if(RES){ SGv=cmResumo(id,SG); if(!SGv.length){ b.textContent='Ainda não tem passada dentro dos pastos do serviço.'; return; } }
     var P=[]; SGv.forEach(function(g){ P=P.concat(g.p); }); if(!P.length) SG.forEach(function(g){ P=P.concat(g.p); });
     if(P.length<2){ b.textContent='Caminho muito curto.'; return; }
     // v1.4: paradas = lon,lat,minutos,hora
@@ -764,13 +768,16 @@ function dist2(f,W,H){ var N=Math.max(W,H), v=new Int32Array(N), z=new Float64Ar
   for(x=0;x<W;x++) um(H,function(q){ return o[q*W+x]; },function(q,b){ o[q*W+x]=b; });
   for(y=0;y<H;y++) um(W,function(q){ return o[y*W+q]; },function(q,b){ o[y*W+q]=b; });
   return o; }
-function areaRocada(SG,s){ var ids=areasDe(s), nm=AREAS.filter(function(a){ return ids.indexOf(a.id)>=0; }).map(function(a){ return a.l; }), PZ=CANAA_MAPA.filter(function(z){ return /^Pasto/.test(z.n||'')&&(!nm.length||nm.indexOf(z.n)>=0); }); if(!PZ.length||!SG.length) return 0;
+var RO_FORA=0;
+function areaRocada(SG,s){ RO_FORA=0; var FO=temFolga(s); var ids=areasDe(s), nm=AREAS.filter(function(a){ return ids.indexOf(a.id)>=0; }).map(function(a){ return a.l; }), PZ=CANAA_MAPA.filter(function(z){ return /^Pasto/.test(z.n||'')&&(!nm.length||nm.indexOf(z.n)>=0); }); if(FO) PZ=CANAA_MAPA; if(!PZ.length||!SG.length) return 0;
   var c=0.5, x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; PZ.forEach(function(z){ z.c.forEach(function(q){ x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]); }); });
-  var kx=111320*Math.cos((y0+y1)/2*Math.PI/180), ky=110574, mg=20, W=Math.ceil(((x1-x0)*kx+2*mg)/c), H=Math.ceil(((y1-y0)*ky+2*mg)/c), px=function(q){ return [((q[0]-x0)*kx+mg)/c,((q[1]-y0)*ky+mg)/c]; };
+  var kx=111320*Math.cos((y0+y1)/2*Math.PI/180), ky=110574, mg=FO?FOLGA_M+8:20, W=Math.ceil(((x1-x0)*kx+2*mg)/c), H=Math.ceil(((y1-y0)*ky+2*mg)/c), px=function(q){ return [((q[0]-x0)*kx+mg)/c,((q[1]-y0)*ky+mg)/c]; };
   var L=new Uint8Array(W*H), tem=0; SG.forEach(function(g){ for(var i=1;i<g.p.length;i++){ var a=px(g.p[i-1]), b=px(g.p[i]), d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(d*c>40) continue; for(var k=0,m=Math.ceil(d)+1;k<=m;k++){ var X=Math.round(a[0]+(b[0]-a[0])*k/m), Y=Math.round(a[1]+(b[1]-a[1])*k/m); if(X>=0&&Y>=0&&X<W&&Y<H){ L[Y*W+X]=1; tem=1; } } } }); if(!tem) return 0;
   var A=dist2(function(i){ return L[i]; },W,H), R=RO_JUNTA/c, B=dist2(function(i){ return A[i]>R*R; },W,H), e=(RO_JUNTA-RO_LARG/2)/c, C=dist2(function(i){ return B[i]<e*e; },W,H), q=RO_CORR/c, E=dist2(function(i){ return C[i]>q*q; },W,H), n1=0;
   var P=PZ.map(function(z){ return z.c.map(px); });
-  for(var y=0;y<H;y++) for(var x=0;x<W;x++){ if(E[y*W+x]>q*q) continue; if(P.some(function(p){ var ins=false; for(var i=0,j=p.length-1;i<p.length;j=i++) if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) ins=!ins; return ins; })) n1++; }
+  var den=function(x,y){ return P.some(function(p){ var ins=false; for(var i=0,j=p.length-1;i<p.length;j=i++) if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) ins=!ins; return ins; }); }, n2=0, lm=FOLGA_M/c, perto=function(x,y){ return P.some(function(p){ for(var i=0,j=p.length-1;i<p.length;j=i++){ var ax=p[j][0]-x, ay=p[j][1]-y, dx=p[i][0]-p[j][0], dy=p[i][1]-p[j][1], t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/((dx*dx+dy*dy)||1e-9))); if(Math.hypot(ax+t*dx,ay+t*dy)<=lm) return true; } return false; }); };
+  for(var y=0;y<H;y++) for(var x=0;x<W;x++){ if(E[y*W+x]>q*q) continue; if(den(x,y)) n1++; else if(FO&&perto(x,y)) n2++; }
+  RO_FORA=n2*c*c/10000; n1+=n2;
   return n1*c*c/10000; }
 function relMonta(tit,sub,corpo,arq){ pdfAbrir(tit,'<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+esc(arq)+'</title><style>'+pdfCss()+'.lin{display:flex;justify-content:space-between;gap:6mm;margin:0 13mm;padding:3.2mm 0;border-bottom:1px solid #e3e8e1;font-size:11.5pt}.lin span{color:#4d5d51}.lin b{text-align:right}.lin.t{font-size:15pt;border-bottom:none;background:#eaf3e6;border-radius:3mm;margin-top:3mm;padding:5mm}.lin.t span{color:#123d1d;font-weight:700}</style></head><body><div class="pg"><div class="hd"><img src="'+LOGO_GPL+'"><span>'+esc(FAZ)+'</span></div><div class="ey">'+esc(tit)+'</div><div class="tt">'+esc(sub)+'</div><div class="cx">'+corpo+'</div><div class="rod"><span>'+esc(FAZ)+' · emitido em '+dBR(hoje())+'</span><span>Rogério · Consultor GPL</span></div></div></body></html>'); }
 function relLin(a,b,t){ return '<div class="lin'+(t?' t':'')+'"><span>'+a+'</span><b>'+b+'</b></div>'; }
@@ -790,7 +797,7 @@ function relRafael(id){ var s=D.servicos.find(function(x){ return x.ID===id; });
     var kp=k(rs0(s.Custo),s.Pago==='sim'?'Pago':'Total a pagar')+k(f1(s.Horas)+' h','No horímetro')+(ha?k(f1(ha)+' ha','Área roçada, aproximada')+k(rs0(Math.round(n(s.Custo)/ha/10)*10),'Por hectare, aproximado'):k(rs0(s.Valor_Hora),'Valor da hora')+(L.length?k(L.length,'Dias trabalhados'):''));
     relMonta('Serviço de trator',(s.Trator||'')+' · '+s.Servico,'<div class="kp">'+kp+'</div><div class="nt">'+relPer(s)+(s.Operador?' · Operador: '+esc(s.Operador):'')+(ha&&L.length?' · '+L.length+' dias trabalhados':'')+' · '+rs0(s.Valor_Hora)+' por hora</div>'
       +(mapa?'<div class="g">Onde o trator trabalhou</div><div class="mapw">'+mapa+'</div><div class="nt" style="text-align:center">Verde = caminho do trator · laranja = o que ainda falta roçar ('+f1(cmHaTot())+' ha, medido em 29/12)</div>':'')
-      +(ha?'<div class="nt" style="text-align:center">A área é calculada pelo caminho do GPS e por isso é aproximada.</div>':'')
+      +(ha?'<div class="nt" style="text-align:center">A área é calculada pelo caminho do GPS e por isso é aproximada. '+(temFolga(s)?txFolga(RO_FORA):'')+'</div>':'')
       +'<div class="g">Pagamento</div>'+relLin(f1(s.Horas)+' h × '+rs(s.Valor_Hora),rs(s.Custo),1)+relLin('Situação',relPago(s))+relPix(s),'Rafael '+(s.Trator||'')+' '+FAZ); };
   if(!rotaDe(id)){ monta('',0); return; }
   toast('Montando o PDF…'); api('ver_rota',{id:id},function(r){ var SG=r&&r.ok?cmSegs(r.coords):[], V=cmResumo(id,SG), ha=0, z0=CM_ZOOM; try{ ha=areaRocada(SG,s); }catch(e){} if(ha<0.1) ha=0; CM_ZOOM=''; var m=V.length?svgDois(V,340,false).replace(/ stroke="#4fc3f7"/g,' stroke="none"'):''; CM_ZOOM=z0; monta(m,ha); }); }
